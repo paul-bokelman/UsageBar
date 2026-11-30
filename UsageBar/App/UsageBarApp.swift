@@ -1,0 +1,59 @@
+//
+//  UsageBarApp.swift
+//  UsageBar
+//
+
+import SwiftUI
+import Combine
+
+@main
+struct UsageBarApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
+    var body: some Scene {
+        Settings {
+            EmptyView()
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var menuBarManager: MenuBarManager!
+    private let settings = UserSettings.shared
+    private var cancellables = Set<AnyCancellable>()
+
+    override init() {
+        super.init()
+        // Must run before anything touches URLSession.shared / URLCache
+        NetworkCachePolicy.applyAtLaunch()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // First: decides whether the previous session ended abnormally before this one logs anything
+        AppLog.startSession()
+
+        NSApp.setActivationPolicy(.accessory)
+
+        menuBarManager = MenuBarManager()
+        menuBarManager.startRefreshing()
+        // Gemini usage comes from Antigravity's sign-in; pick it up without a setup step
+        GeminiAPIService.shared.autoConnectIfNeeded()
+
+        if !settings.hasAnyValidCredentials {
+            menuBarManager.openSettingsWindow(tab: .accounts)
+        }
+
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                self?.settings.syncLaunchAtLoginStatus()
+            }
+            .store(in: &cancellables)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        menuBarManager?.cleanup()
+        cancellables.removeAll()
+        // Clean-exit marker; its absence on next launch means a crash or forced quit
+        AppLog.endSession()
+    }
+}

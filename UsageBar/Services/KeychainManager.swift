@@ -157,11 +157,9 @@ final class CodexAccessTokenStore {
     }
 }
 
-/// 管理认证凭据存储的类
-/// 用于安全存储敏感信息（如 Organization ID 和 Session Key）
-/// Debug 模式：使用 UserDefaults（便于开发测试，不弹窗）
-/// Release 模式：使用 Keychain（安全存储）
-class KeychainManager {
+/// Account lists in the Keychain (Release) or UserDefaults (Debug, no keychain prompts).
+/// Safe to call from any thread: the storage calls (SecItem / UserDefaults) are thread-safe.
+nonisolated final class KeychainManager: @unchecked Sendable {
     static let shared = KeychainManager()
 
     private let storage: CredentialStorage
@@ -175,53 +173,7 @@ class KeychainManager {
         #endif
     }
 
-    // MARK: - Organization ID / Session Key
-
-    @discardableResult
-    func saveOrganizationId(_ value: String) -> Bool {
-        storage.save(key: "organizationId", value: value)
-    }
-
-    func loadOrganizationId() -> String? {
-        storage.load(key: "organizationId")
-    }
-
-    @discardableResult
-    func deleteOrganizationId() -> Bool {
-        storage.delete(key: "organizationId")
-    }
-
-    @discardableResult
-    func saveSessionKey(_ value: String) -> Bool {
-        storage.save(key: "sessionKey", value: value)
-    }
-
-    func loadSessionKey() -> String? {
-        storage.load(key: "sessionKey")
-    }
-
-    @discardableResult
-    func deleteSessionKey() -> Bool {
-        storage.delete(key: "sessionKey")
-    }
-
-    /// 删除所有认证信息
-    /// - Returns: 是否全部删除成功
-    @discardableResult
-    func deleteAll() -> Bool {
-        let result1 = deleteOrganizationId()
-        let result2 = deleteSessionKey()
-        return result1 && result2
-    }
-
-    /// 删除所有凭证信息（deleteAll 的别名，更符合业务语义）
-    /// - Returns: 是否全部删除成功
-    @discardableResult
-    func deleteCredentials() -> Bool {
-        deleteAll()
-    }
-
-    // MARK: - 账户列表存储（v2.1.0 多账户支持）
+    // MARK: - Claude account list
 
     @discardableResult
     func saveAccounts(_ accounts: [Account]) -> Bool {
@@ -232,10 +184,6 @@ class KeychainManager {
         loadAccountsList(key: "accounts")
     }
 
-    @discardableResult
-    func deleteAccounts() -> Bool {
-        storage.delete(key: "accounts")
-    }
 
     // MARK: - Codex 账户列表存储
 
@@ -248,13 +196,6 @@ class KeychainManager {
         loadAccountsList(key: "accounts_codex")
     }
 
-    @discardableResult
-    func deleteCodexAccounts() -> Bool {
-        for account in loadCodexAccounts() ?? [] {
-            CodexAccessTokenStore.shared.delete(credential: account.sessionKey)
-        }
-        return storage.delete(key: "accounts_codex")
-    }
 
     // MARK: - Gemini account list
 
@@ -267,10 +208,6 @@ class KeychainManager {
         loadAccountsList(key: "accounts_gemini")
     }
 
-    @discardableResult
-    func deleteGeminiAccounts() -> Bool {
-        storage.delete(key: "accounts_gemini")
-    }
 
     // MARK: - 账户列表的 JSON 编解码封装
 

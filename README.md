@@ -2,7 +2,7 @@
 
 A macOS menu bar app that shows your AI subscription usage at a glance: **Claude**, **Codex (ChatGPT)** and **Google Gemini**.
 
-Each provider gets its own rings in the menu bar and its own column in the popover, with the 5-hour and weekly windows, reset countdowns, pace graphs and threshold notifications.
+Each provider gets its own rings in the menu bar and its own column in the popover, with the 5-hour and weekly windows, reset countdowns and pace graphs. English only.
 
 ## Providers
 
@@ -21,14 +21,10 @@ Requires Xcode 26 and macOS 13+.
 ```bash
 swift test                                # unit tests for the pure model/parsing code
 xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Debug
-python3 scripts/check_l10n.py             # localization key parity across 7 languages
+scripts/install.sh                        # Release build, installed to /Applications
 ```
 
-The project builds with ad-hoc signing (`CODE_SIGN_IDENTITY = "-"`). `scripts/build.sh` produces a signed DMG and expects a local code-signing identity named `UsageBar-CodeSigning`.
-
-## Updates
-
-Sparkle is wired in but automatic update checks are off: there is no release feed yet. See the comment in `Config/Info.plist` before shipping updates.
+The project builds with ad-hoc signing (`CODE_SIGN_IDENTITY = "-"`). There is no updater; reinstall with `scripts/install.sh`.
 
 ## Origin and license
 

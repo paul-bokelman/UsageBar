@@ -8,9 +8,29 @@ All notable changes to UsageBar are documented here. The format follows
 
 ### Added
 - **Google Gemini provider, backed by Antigravity.** Reads `aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary`, the quota Antigravity shows: Gemini models (5-hour and weekly) and Claude/GPT models (5-hour and weekly). UsageBar reuses the Google sign-in Antigravity stores in the login keychain (service `gemini`, account `antigravity`); since Antigravity rarely writes refreshed tokens back, UsageBar refreshes the access token itself with Antigravity's installed-app OAuth client, discovered at runtime from the installed Antigravity binary rather than shipped. Google doesn't rotate these refresh tokens, so Antigravity stays signed in. Gemini connects automatically on launch when Antigravity is signed in; removing the account stops that until it is connected again from Settings.
-- Gemini gets its own warm palette (rose 5-hour ring, amber dashed weekly ring), a code-drawn sparkle brand mark, a popover column, pace graph support, threshold and reset notifications, a signed-out notification, and a diagnostics runner. Antigravity's Claude/GPT limits use a lime palette and appear in smart mode once they have been used, or in custom mode when selected.
+- Gemini gets its own warm palette (rose 5-hour ring, amber dashed weekly ring), a code-drawn sparkle brand mark, a popover column and pace graph support. Antigravity's Claude/GPT limits use a lime palette and appear in smart mode once they have been used, or in custom mode when selected.
 - An earlier approach (embedded Google sign-in plus a hidden gemini.google.com/usage page) was dropped before release: Google's sign-in was unreliable in an embedded browser.
 - The popover and menu bar icon now support any number of providers (one column / icon group per configured provider) instead of exactly Claude + Codex.
+
+### Removed
+- Update checking (Sparkle), the About page, the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
+- Every language but English, and the localization tooling.
+- Claude session-cookie sign-in (manual sessionKey entry and the embedded claude.ai login). Claude is OAuth-only; leftover cookie accounts are dropped on launch.
+- Release scripts, CI, docs screenshots and the screenshot skill. `scripts/install.sh` builds and installs locally.
+
+### Performance
+- The menu bar no longer wakes every second: the popover's 1 Hz refresh timer (which kept running after the popover closed) is gone, and the popover observes the refresh manager directly instead of 14 bindings over mirrored copies.
+- The refresh spinner no longer re-renders the whole popover at 60 fps; it is a `TimelineView` on the spinning view only.
+- Polling pauses while the display sleeps or the session is switched out, and resumes with one refresh. Timers carry 10% tolerance.
+- Icon redraws are coalesced to one per refresh; brand icons and date formatters are cached; log redaction regexes compile once; routine log lines are no longer fsynced; trace logging is compiled out of Release.
+- Reset verification arms once per reset time and refreshes only the provider that reset. The redundant 10-minute Codex token timer is gone.
+
+### Fixed
+- Account list saves now run on a serial queue. Two quick saves (a token rotation plus another edit) could land out of order and persist an already-rotated refresh token.
+- The menu bar icon cache now includes Antigravity's Claude/GPT percentages, which could show stale values.
+- Claude-only menu bar icons were clipped at the medium and large sizes.
+- "System" time format follows the Mac's 12/24-hour setting again.
+- Leaked settings-window and launch-at-login observers; an unreleased URLSession per Codex token refresh.
 
 ### Changed
 - **Project cut and renamed to UsageBar** (from Usage4Claude 3.5.0, MIT). New bundle identifier `com.paulbokelman.UsageBar`, so UsageBar installs alongside the original app and starts with fresh settings and Keychain entries. Ad-hoc signing by default. Sparkle automatic update checks are off until UsageBar has its own release feed. Removed the upstream website, appcast, release automation, donation links and translated READMEs.

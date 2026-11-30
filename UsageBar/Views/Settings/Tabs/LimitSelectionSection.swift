@@ -128,12 +128,6 @@ struct LimitSelectionSection: View {
 
     /// 判断是否应该禁用某个复选框
     private func shouldDisableCheckbox(for limitType: LimitType) -> Bool {
-        #if DEBUG
-        // Debug模式下如果开启了"单独显示所有形状"，允许取消所有限制
-        if settings.effectiveDebugShowAllShapesIndividually {
-            return false
-        }
-        #endif
 
         let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly]
 

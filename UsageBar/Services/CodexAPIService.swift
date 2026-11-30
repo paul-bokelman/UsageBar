@@ -93,20 +93,6 @@ class CodexAPIService {
         Task { await tokenCache.clear() }
     }
 
-    /// 由独立计时器调用，不触发用量拉取。
-    /// Cookie 账户提前 20 分钟续期；OAuth 账户用完已签发 token 的有效期再续期。
-    func proactivelyRefreshIfNeeded() {
-        guard settings.hasValidCodexCredentials else { return }
-        fetchAccessToken(sessionToken: settings.codexSessionToken) { result in
-            switch result {
-            case .success:
-                AppLog.trace(.auth, "Codex accessToken proactive renewal check finished")
-            case .failure(let error):
-                AppLog.warning(.auth, "Codex accessToken proactive renewal failed (\(error.localizedDescription)); will retry when usage is next fetched")
-            }
-        }
-    }
-
     // MARK: - Initialization
 
     init() {
@@ -125,14 +111,6 @@ class CodexAPIService {
     /// 获取 Codex 用量（两步：session → usage）
     /// - Parameter completion: 成功返回 CodexUsageData，失败返回 Error
     func fetchUsage(completion: @escaping (Result<CodexUsageData, Error>) -> Void) {
-        #if DEBUG
-        if settings.debugModeEnabled {
-            let mockData = createMockData()
-            DispatchQueue.main.async { completion(.success(mockData)) }
-            return
-        }
-        #endif
-
         cancelAllRequests()
 
         guard settings.hasValidCodexCredentials else {
@@ -242,7 +220,7 @@ class CodexAPIService {
                     }
 
                     if let httpResponse = response as? HTTPURLResponse {
-                        AppLog.event(.api, "Codex session response received: HTTP \(httpResponse.statusCode)")
+                        AppLog.trace(.api, "Codex session response received: HTTP \(httpResponse.statusCode)")
                         // Phase 0 诊断：检查 /api/auth/session 是否下发新 session-token
                         let setCookieHeaders = httpResponse.allHeaderFields
                             .filter { ($0.key as? String)?.lowercased() == "set-cookie" }
@@ -409,7 +387,7 @@ class CodexAPIService {
             }
 
             if let httpResponse = response as? HTTPURLResponse {
-                AppLog.event(.api, "Codex usage response received: HTTP \(httpResponse.statusCode)")
+                AppLog.trace(.api, "Codex usage response received: HTTP \(httpResponse.statusCode)")
                 switch httpResponse.statusCode {
                 case 200...299: break
                 case 401:
@@ -537,33 +515,6 @@ class CodexAPIService {
         task.resume()
     }
 
-    // MARK: - Debug Mock Data
-
-    #if DEBUG
-    private func createMockData() -> CodexUsageData {
-        let primaryResetAt = Date().addingTimeInterval(3600 * 2.5)
-        let secondaryResetAt = Date().addingTimeInterval(3600 * 24 * 3.2)
-        // 真实 API 不返回额度上限，调试滑块直接给的就是余额点数（分段映射见 debugCodexCredits）
-        let credits = UserSettings.debugCodexCredits(forLevel: settings.debugCodexExtraCreditsLevel)
-        let balance = Decimal(credits)
-        let balanceValue = Double(credits)
-
-        return CodexUsageData(
-            primary: .init(percentage: Double(settings.debugCodexPrimaryPercentage), resetsAt: primaryResetAt),
-            secondary: .init(percentage: Double(settings.debugCodexSecondaryPercentage), resetsAt: secondaryResetAt),
-            extraUsage: CodexExtraUsageData(
-                hasCredits: true,
-                unlimited: false,
-                // 耗尽交给余额归零来触发，和真实数据走同一条判定路径
-                overageLimitReached: false,
-                spendControlReached: false,
-                balance: balance,
-                approxLocalMessages: [Int(balanceValue / 14), Int(balanceValue / 2)],
-                approxCloudMessages: [Int(balanceValue / 34), Int(balanceValue / 25)]
-            )
-        )
-    }
-    #endif
 }
 
 private extension Decimal {
@@ -572,11 +523,9 @@ private extension Decimal {
     }
 }
 
-// MARK: - UsageProvider
+// MARK: - Cancellation
 
-extension CodexAPIService: UsageProvider {
-    var providerType: ProviderType { .codex }
-
+extension CodexAPIService {
     func cancelAllRequests() {
         tasksLock.lock()
         let tasks = activeTasks

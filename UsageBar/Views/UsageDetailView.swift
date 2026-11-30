@@ -11,31 +11,25 @@ import SwiftUI
 /// 用量详情视图
 /// 显示 Claude 的当前使用情况，包括百分比进度条、倒计时和重置时间
 struct UsageDetailView: View {
-    @Binding var usageData: UsageData?
-    @Binding var codexUsageData: CodexUsageData?
-    @Binding var errorMessage: String?
-    /// 当前错误是否为认证类错误：认证错误全屏提示引导去设置；
-    /// 瞬时错误（限流/网络）在有缓存数据时保留数据展示，只在标题旁显示小叹号
-    @Binding var errorRequiresAuthAction: Bool
-    @Binding var codexErrorMessage: String?
-    /// 当前 Codex 错误是否为认证类错误，语义同 errorRequiresAuthAction
-    @Binding var codexErrorRequiresAuthAction: Bool
-    /// Codex 三级刷新均失败，需要用户手动重新登录
-    @Binding var codexNeedsRelogin: Bool
-    /// Codex 官方重置预告（Beta，第三方数据源 codex-reset.com）；nil 表示无预告或功能已关闭
-    @Binding var codexResetAnnouncement: CodexResetAnnouncement?
-    @Binding var geminiUsageData: GeminiUsageData?
-    @Binding var geminiErrorMessage: String?
-    /// Gemini error needs a fresh Google sign-in
-    @Binding var geminiErrorRequiresAuthAction: Bool
+    /// Observed directly: any published change re-renders the popover (no mirrored copies or bindings)
+    @ObservedObject var data: DataRefreshManager
     @ObservedObject var refreshState: RefreshState
     /// 菜单操作回调
     var onMenuAction: ((MenuAction) -> Void)? = nil
-    @StateObject private var localization = LocalizationManager.shared
-    /// 是否有可用更新（用于显示文字和徽章）
-    @Binding var hasAvailableUpdate: Bool
-    /// 是否应显示更新徽章（用户未确认时才显示徽章）
-    @Binding var shouldShowUpdateBadge: Bool
+
+    var usageData: UsageData? { data.usageData }
+    var codexUsageData: CodexUsageData? { data.codexUsageData }
+    var geminiUsageData: GeminiUsageData? { data.geminiUsageData }
+    var errorMessage: String? { data.errorMessage }
+    /// Auth errors take over the column with a sign-in prompt; transient errors (rate limit, network)
+    /// keep cached data visible with a small warning next to the title
+    var errorRequiresAuthAction: Bool { data.errorRequiresAuthAction }
+    var codexErrorMessage: String? { data.codexErrorMessage }
+    var codexErrorRequiresAuthAction: Bool { data.codexErrorRequiresAuthAction }
+    /// All three Codex refresh tiers failed; the user has to sign in again
+    var codexNeedsRelogin: Bool { data.codexNeedsRelogin }
+    var geminiErrorMessage: String? { data.geminiErrorMessage }
+    var geminiErrorRequiresAuthAction: Bool { data.geminiErrorRequiresAuthAction }
 
     /// 加载动画效果类型
     enum LoadingAnimationType: Int, CaseIterable {
@@ -63,8 +57,6 @@ struct UsageDetailView: View {
     enum MenuAction {
         case settings
         case accounts
-        case checkForUpdates
-        case about
         case claudeStatus
         case codexStatus
         case quit
@@ -76,9 +68,6 @@ struct UsageDetailView: View {
         case geminiRelogin
     }
     
-    // 用于动画的状态（改为从外部传入，避免每次重建视图时重置）
-    @State var rotationAngle: Double = 0
-    @State var animationTimer: Timer?
     // 显示动画类型切换提示
     @State private var showAnimationTypeHint = false
     @State private var animationTypeHintName = ""
@@ -86,8 +75,6 @@ struct UsageDetailView: View {
     @State private var animationTypeHintDismissWorkItem: DispatchWorkItem?
     // 标题旁小叹号的说明当前为哪个 Provider 弹出；nil 表示未显示
     @State private var staleDataDetailProvider: ProviderType?
-    // 显示更新通知
-    @State private var showUpdateNotification = false
     // 显示模式切换（false: 已用量填充, true: 余量填充）
     // 真值存放在 UserSettings.showRemainingMode —— 菜单栏图标渲染读的是那一份。
     // 这里仍保留一份 @State，是为了让 popover 的切换动画走视图本地状态：
@@ -260,19 +247,6 @@ struct UsageDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
-
-                    // 诊断连接按钮（所有错误都显示）
-                    Button(action: {
-                        onMenuAction?(.accounts)
-                    }) {
-                        Label(L.Usage.runDiagnostic, systemImage: "stethoscope")
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.orange)
-                            .foregroundColor(.white)
-                            .cornerRadius(8)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .padding()
@@ -511,11 +485,11 @@ struct UsageDetailView: View {
     /// - Parameter rotated: 是否套用那个 90 度旋转。真实的 `Menu` 由 AppKit 绘制，
     ///   会忽略 label 上的旋转，界面上看到的始终是横向的三个点；文档配图用的静态
     ///   替身要显式不转，否则渲染出来会变成竖向的，和实际界面对不上
-    private func menuButtonLabel(rotated: Bool) -> some View {
+    private var menuButtonLabel: some View {
         Image(systemName: "ellipsis")
             .font(.system(size: 14))
             .foregroundColor(.secondary)
-            .rotationEffect(.degrees(rotated ? 90 : 0))
+            .rotationEffect(.degrees(90))
             .frame(width: 20, height: 20)
     }
 
@@ -527,7 +501,7 @@ struct UsageDetailView: View {
                 .font(.system(size: 14))
                 .foregroundColor(.secondary)
                 .opacity(refreshState.canRefresh ? 1.0 : 0.3)
-                .rotationEffect(.degrees(refreshState.isRefreshing ? rotationAngle : 0))
+                .spinning(active: refreshState.isRefreshing)
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(.plain)
@@ -535,10 +509,6 @@ struct UsageDetailView: View {
         .focusable(false)
 
         ZStack(alignment: .topTrailing) {
-            // 渲染文档配图时换成静态图标：ImageRenderer 画不了 AppKit 支撑的 Menu
-            if DocsRenderMode.isActive {
-                menuButtonLabel(rotated: false)
-            } else {
             Menu {
                 if UserSettings.shared.accounts.count > 1 {
                     Menu {
@@ -584,20 +554,6 @@ struct UsageDetailView: View {
                 Button(action: { onMenuAction?(.accounts) }) {
                     Label(L.Menu.accounts, systemImage: "key")
                 }
-                if hasAvailableUpdate {
-                    Button(action: { onMenuAction?(.checkForUpdates) }) {
-                        Label { Text(createUpdateMenuText()) } icon: {
-                            Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
-                        }
-                    }
-                } else {
-                    Button(action: { onMenuAction?(.checkForUpdates) }) {
-                        Label(L.Menu.checkUpdates, systemImage: "arrow.triangle.2.circlepath")
-                    }
-                }
-                Button(action: { onMenuAction?(.about) }) {
-                    Label(L.Menu.about, systemImage: "info.circle")
-                }
                 Divider()
                 if !UserSettings.shared.accounts.isEmpty {
                     Button(action: { onMenuAction?(.claudeStatus) }) {
@@ -614,18 +570,13 @@ struct UsageDetailView: View {
                     Label(L.Menu.quit, systemImage: "power")
                 }
             } label: {
-                menuButtonLabel(rotated: true)
+                menuButtonLabel
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .buttonStyle(.plain)
             .focusable(false)
-            }
-
-            if shouldShowUpdateBadge {
-                Circle().fill(Color.red).frame(width: 6, height: 6).offset(x: 5, y: -5)
-            }
         }
     }
 
@@ -663,11 +614,6 @@ struct UsageDetailView: View {
                 if let error = staleDataWarning(for: provider) {
                     staleDataIndicator(error, provider: provider)
                 }
-
-                // 重置预告放在标题行：高度固定，出现/消失都不挤动下方图表，圆环与线性图共用同一位置
-                if provider == .codex, let announcement = codexResetAnnouncement {
-                    CodexResetAnnouncementBadge(announcement: announcement)
-                }
             }
             // 高于 Spacer：放得下时整组不被 Spacer 分走宽度
             .layoutPriority(1)
@@ -685,29 +631,6 @@ struct UsageDetailView: View {
     }
 
     @ViewBuilder
-    private var updateNotificationView: some View {
-        if showUpdateNotification {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 14))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [.red, .orange, .yellow, .green, .blue, .purple, .red],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                rainbowText(L.Update.Notification.available)
-                    .font(.system(size: 14))
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, -8)
-            .padding(.bottom, 6)
-            .transition(.opacity.combined(with: .scale))
-        }
-    }
-
-    @ViewBuilder
     private func codexOnlyMainContent(codex: CodexUsageData?) -> some View {
         if let codex {
             CodexColumnView(
@@ -715,7 +638,6 @@ struct UsageDetailView: View {
                 showRemainingMode: $showRemainingMode,
                 refreshState: refreshState,
                 animationType: $codexAnimationType,
-                rotationAngle: $rotationAngle,
                 onRefresh: { onMenuAction?(.refreshCodex) },
                 onAnimationHint: { showAnimationHint($0, provider: .codex) },
                 onToggleRemainingMode: toggleRemainingMode
@@ -759,18 +681,6 @@ struct UsageDetailView: View {
                             }
                             .buttonStyle(.plain)
                         }
-
-                        Button(action: {
-                            onMenuAction?(.accounts)
-                        }) {
-                            Label(L.Usage.runDiagnostic, systemImage: "stethoscope")
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                .background(Color.orange)
-                                .foregroundColor(.white)
-                                .cornerRadius(8)
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -812,7 +722,6 @@ struct UsageDetailView: View {
                 showRemainingMode: $showRemainingMode,
                 refreshState: refreshState,
                 animationType: $geminiAnimationType,
-                rotationAngle: $rotationAngle,
                 onRefresh: { onMenuAction?(.refreshGemini) },
                 onAnimationHint: { showAnimationHint($0, provider: .gemini) },
                 onToggleRemainingMode: toggleRemainingMode
@@ -833,16 +742,6 @@ struct UsageDetailView: View {
                             .padding(.horizontal, 20)
                             .padding(.vertical, 8)
                             .background(Color.blue)
-                            .foregroundColor(.white)
-                            .cornerRadius(8)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Button(action: { onMenuAction?(.accounts) }) {
-                        Label(L.Usage.runDiagnostic, systemImage: "stethoscope")
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.orange)
                             .foregroundColor(.white)
                             .cornerRadius(8)
                     }
@@ -871,7 +770,6 @@ struct UsageDetailView: View {
             .offset(y: isAnimationHintVisible(for: provider) ? -18 : 0)
 
             animationHintView(for: provider)
-            updateNotificationView
             Spacer()
         }
     }
@@ -907,7 +805,6 @@ struct UsageDetailView: View {
                 .allowsHitTesting(false)
             }
 
-            updateNotificationView
             Spacer()
         }
     }
@@ -951,7 +848,6 @@ struct UsageDetailView: View {
         .frame(width: contentWidth, height: contentHeight)
         .animation(.easeInOut(duration: 0.25), value: visibleProviders)
         .animation(.easeInOut(duration: 0.25), value: showAnimationTypeHint)
-        .id(localization.updateTrigger)  // 语言变化时重新创建视图
         .onAppear {
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
@@ -959,25 +855,6 @@ struct UsageDetailView: View {
                 // 关闭期间菜单栏侧若有改动，重新打开时对齐回来
                 showRemainingMode = UserSettings.shared.showRemainingMode
             }
-            // 如果打开时已经在刷新，启动旋转动画
-            if refreshState.isRefreshing {
-                startRotationAnimation()
-            }
-            // 如果有更新通知消息，显示通知
-            if refreshState.notificationMessage != nil {
-                withAnimation {
-                    showUpdateNotification = true
-                }
-                // 3秒后隐藏通知
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    withAnimation {
-                        showUpdateNotification = false
-                    }
-                }
-            }
-        }
-        .onChange(of: refreshState.isRefreshing) { newValue in
-            if newValue { startRotationAnimation() } else { stopRotationAnimation() }
         }
         .onChange(of: staleDataDetailProvider) { provider in
             // 说明小弹窗收起：交给 MenuBarUI 判断是否点在了主界面之外
@@ -985,36 +862,11 @@ struct UsageDetailView: View {
                 NotificationCenter.default.post(name: .detailPopoverDismissed, object: nil)
             }
         }
-        .onChange(of: refreshState.notificationMessage) { message in
-            // 监听通知消息变化
-            if message != nil {
-                withAnimation {
-                    showUpdateNotification = true
-                }
-                // 3秒后隐藏通知
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    withAnimation {
-                        showUpdateNotification = false
-                    }
-                }
-            } else {
-                withAnimation {
-                    showUpdateNotification = false
-                }
-            }
-        }
         .onDisappear {
-            // 视图消失时清理定时器和重置状态
-            stopRotationAnimation()
             animationTypeHintDismissWorkItem?.cancel()
             animationTypeHintProvider = nil
             staleDataDetailProvider = nil
         }
-        #if DEBUG
-        .background(
-            UserSettings.shared.effectiveDebugKeepDetailWindowOpen ? Color.white : Color.clear
-        )
-        #endif
     }
 
     private func showAnimationHint(_ animationTypeName: String, provider: ProviderType) {
@@ -1056,49 +908,5 @@ struct UsageDetailView: View {
         // 写回 settings：持久化，同时它的 didSet 会 post .remainingModeToggled，
         // MenuBarManager 收到后让菜单栏图标沿同一条 spring 曲线过渡过去
         UserSettings.shared.showRemainingMode = showRemainingMode
-    }
-}
-
-// 预览
-struct UsageDetailView_Previews: PreviewProvider {
-    @State static var sampleData: UsageData? = UsageData(
-        fiveHour: UsageData.LimitData(
-            percentage: 45,
-            resetsAt: Date().addingTimeInterval(3600 * 2.5)
-        ),
-        sevenDay: nil,
-        opus: nil,
-        sonnet: nil,
-        extraUsage: nil
-    )
-
-    @State static var errorMsg: String? = nil
-    @State static var errorRequiresAuth = false
-    @State static var codexErrorMsg: String? = nil
-    @State static var codexErrorRequiresAuth = false
-    @State static var codexData: CodexUsageData? = nil
-    @State static var codexNeedsRelogin = false
-    @State static var codexResetAnnouncement: CodexResetAnnouncement? = nil
-    @StateObject static var refreshState = RefreshState()
-    @State static var hasUpdate = false
-    @State static var shouldShowBadge = false
-
-    static var previews: some View {
-        UsageDetailView(
-            usageData: $sampleData,
-            codexUsageData: $codexData,
-            errorMessage: $errorMsg,
-            errorRequiresAuthAction: $errorRequiresAuth,
-            codexErrorMessage: $codexErrorMsg,
-            codexErrorRequiresAuthAction: $codexErrorRequiresAuth,
-            codexNeedsRelogin: $codexNeedsRelogin,
-            codexResetAnnouncement: $codexResetAnnouncement,
-            geminiUsageData: .constant(nil),
-            geminiErrorMessage: .constant(nil),
-            geminiErrorRequiresAuthAction: .constant(false),
-            refreshState: refreshState,
-            hasAvailableUpdate: $hasUpdate,
-            shouldShowUpdateBadge: $shouldShowBadge
-        )
     }
 }

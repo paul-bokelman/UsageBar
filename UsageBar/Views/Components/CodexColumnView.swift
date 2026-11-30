@@ -14,7 +14,6 @@ struct CodexColumnView: View {
     @Binding var showRemainingMode: Bool
     let refreshState: RefreshState
     @Binding var animationType: UsageDetailView.LoadingAnimationType
-    @Binding var rotationAngle: Double
     var onRefresh: (() -> Void)?
     var onAnimationHint: ((String) -> Void)?
     var onToggleRemainingMode: (() -> Void)?
@@ -207,25 +206,25 @@ struct CodexColumnView: View {
                     style: StrokeStyle(lineWidth: 10, lineCap: .round)
                 )
                 .frame(width: 100, height: 100)
-                .rotationEffect(.degrees(rotationAngle))
+                .spinning()
         case .dashed:
             Circle()
                 .trim(from: 0, to: 1)
                 .stroke(codexPrimaryColor, style: StrokeStyle(lineWidth: 10, lineCap: .round, dash: [10, 8]))
                 .frame(width: 100, height: 100)
-                .rotationEffect(.degrees(rotationAngle))
+                .spinning()
         case .pulse:
             ZStack {
                 Circle()
                     .trim(from: 0, to: 0.6)
                     .stroke(codexPrimaryColor.opacity(0.8), style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .frame(width: 90, height: 90)
-                    .rotationEffect(.degrees(rotationAngle))
+                    .spinning()
                 Circle()
                     .trim(from: 0, to: 0.4)
                     .stroke(codexPrimaryColor.opacity(0.4), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .frame(width: 100, height: 100)
-                    .rotationEffect(.degrees(-rotationAngle * 0.7))
+                    .spinning(speed: -0.7)
             }
         }
     }
@@ -244,19 +243,19 @@ struct CodexColumnView: View {
                     style: StrokeStyle(lineWidth: 3, lineCap: .round)
                 )
                 .frame(width: 114, height: 114)
-                .rotationEffect(.degrees(-rotationAngle))
+                .spinning(speed: -1)
         case .dashed:
             Circle()
                 .trim(from: 0, to: 1)
                 .stroke(codexSecondaryDark, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [8, 6]))
                 .frame(width: 114, height: 114)
-                .rotationEffect(.degrees(-rotationAngle))
+                .spinning(speed: -1)
         case .pulse:
             Circle()
                 .trim(from: 0, to: 0.4)
                 .stroke(codexSecondaryDark.opacity(0.6), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .frame(width: 114, height: 114)
-                .rotationEffect(.degrees(-rotationAngle * 0.7))
+                .spinning(speed: -0.7)
         }
     }
 }

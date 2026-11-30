@@ -16,6 +16,9 @@ final class AccountStore: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private let keychain = KeychainManager.shared
+    /// Keychain writes run off the main thread but strictly in order: each save stores the whole
+    /// list, so an older snapshot finishing last would bring back an already-rotated (dead) token.
+    private let saveQueue = DispatchQueue(label: "com.paulbokelman.UsageBar.accountStore.save", qos: .userInitiated)
 
     // MARK: - Claude 账户
 
@@ -57,22 +60,6 @@ final class AccountStore: ObservableObject {
             accounts[index].sessionKey = newValue
         }
     }
-
-    /// Claude Organization ID（计算属性，指向当前账户）
-    var organizationId: String {
-        get { currentAccount?.organizationId ?? "" }
-        set {
-            guard let id = currentAccountId,
-                  let index = accounts.firstIndex(where: { $0.id == id }) else { return }
-            accounts[index].organizationId = newValue
-        }
-    }
-
-    /// Claude 账户列表的语义别名（等同于 accounts，用于 provider-aware 代码中保持对称）
-    var claudeAccounts: [Account] { accounts }
-
-    /// 用于显示的账户列表
-    var displayAccounts: [Account] { accounts }
 
     /// 当前账户的显示名称
     var currentAccountName: String? { currentAccount?.displayName }
@@ -122,9 +109,8 @@ final class AccountStore: ObservableObject {
 
     /// Gemini accounts (Keychain key "accounts_gemini").
     ///
-    /// Gemini usage is read through a Google web session held in UsageBar's WebKit cookie
-    /// store, which can only be signed in to one Google account at a time. The list
-    /// therefore holds at most one entry; a new sign-in replaces it.
+    /// Gemini usage comes from Antigravity's single Google sign-in, so the list holds at most
+    /// one entry; a new sign-in replaces it.
     @Published var geminiAccounts: [Account] {
         didSet {
             saveGeminiAccounts()
@@ -140,94 +126,35 @@ final class AccountStore: ObservableObject {
     // MARK: - Initialization
 
     init() {
-        // MARK: - 加载多账户数据（v2.1.0）
+        // Claude is OAuth-only: drop any leftover session-cookie accounts
+        let storedAccounts = keychain.loadAccounts() ?? []
+        let loadedAccounts = storedAccounts.filter { ClaudeAPIService.isOAuthRefreshToken($0.sessionKey) }
 
-        // 从 Keychain 加载账户列表（使用局部变量避免初始化顺序问题）
-        var loadedAccounts = keychain.loadAccounts() ?? []
-        var loadedCurrentAccountId: UUID? = nil
-
-        // 加载当前账户 ID
         #if DEBUG
         let currentAccountIdKey = "DEBUG_currentAccountId"
+        let codexCurrentAccountIdKey = "DEBUG_currentCodexAccountId"
         #else
         let currentAccountIdKey = "currentAccountId"
+        let codexCurrentAccountIdKey = "currentCodexAccountId"
         #endif
-        if let idString = defaults.string(forKey: currentAccountIdKey),
-           let id = UUID(uuidString: idString) {
-            loadedCurrentAccountId = id
-        } else if let firstAccount = loadedAccounts.first {
-            // 如果没有保存当前账户 ID，默认使用第一个账户
-            loadedCurrentAccountId = firstAccount.id
-        }
 
-        // MARK: - 数据迁移（v2.0.x → v2.1.0 多账户）
-
-        // 检查是否需要从单账户迁移到多账户
-        if loadedAccounts.isEmpty && !defaults.bool(forKey: "multiAccountMigrated") {
-            // 尝试从旧的单账户数据迁移
-            let oldSessionKey = keychain.loadSessionKey() ?? ""
-            let oldOrgId = defaults.string(forKey: "organizationId") ?? ""
-
-            if !oldSessionKey.isEmpty && !oldOrgId.isEmpty {
-                AppLog.event(.settings, "Migrating the single stored account to the multi-account store")
-
-                // 获取组织名称（如果有缓存）
-                let cachedOrgs = Self.loadOrganizations(from: defaults)
-                let orgName = cachedOrgs.first { $0.uuid == oldOrgId }?.name ?? "Account 1"
-
-                // 创建第一个账户
-                let migratedAccount = Account(
-                    sessionKey: oldSessionKey,
-                    organizationId: oldOrgId,
-                    organizationName: orgName
-                )
-                loadedAccounts = [migratedAccount]
-                loadedCurrentAccountId = migratedAccount.id
-
-                // 清理旧的单账户数据
-                keychain.deleteSessionKey()
-                defaults.removeObject(forKey: "organizationId")
-
-                AppLog.event(.settings, "Multi-account migration completed")
-            }
-
-            defaults.set(true, forKey: "multiAccountMigrated")
-        }
-
-        // 设置 accounts 和 currentAccountId
         self.accounts = loadedAccounts
-        self.currentAccountId = loadedCurrentAccountId
-
-        // MARK: - 加载 Codex 账户数据
+        self.currentAccountId = defaults.string(forKey: currentAccountIdKey)
+            .flatMap(UUID.init(uuidString:))
+            .flatMap { id in loadedAccounts.contains { $0.id == id } ? id : nil }
+            ?? loadedAccounts.first?.id
 
         let loadedCodexAccounts = keychain.loadCodexAccounts() ?? []
         self.codexAccounts = loadedCodexAccounts
-
-        #if DEBUG
-        let codexCurrentAccountIdKey = "DEBUG_currentCodexAccountId"
-        #else
-        let codexCurrentAccountIdKey = "currentCodexAccountId"
-        #endif
-        if let idString = defaults.string(forKey: codexCurrentAccountIdKey),
-           let id = UUID(uuidString: idString) {
-            self.currentCodexAccountId = id
-        } else {
-            self.currentCodexAccountId = loadedCodexAccounts.first?.id
-        }
-
-        // MARK: - Gemini account
+        self.currentCodexAccountId = defaults.string(forKey: codexCurrentAccountIdKey)
+            .flatMap(UUID.init(uuidString:))
+            ?? loadedCodexAccounts.first?.id
 
         self.geminiAccounts = Array((keychain.loadGeminiAccounts() ?? []).prefix(1))
 
-        // MARK: - 旧版迁移（v1.x → v2.0.0，保留向后兼容）
-
-        // 迁移 Organization ID 从 Keychain 到 UserDefaults（旧版迁移，现已包含在上面的多账户迁移中）
-        if !defaults.bool(forKey: "organizationIdMigrated") {
-            if let oldOrgId = keychain.loadOrganizationId(), !oldOrgId.isEmpty {
-                AppLog.event(.settings, "Found an Organization ID at the legacy Keychain location during migration")
-                keychain.deleteOrganizationId()
-            }
-            defaults.set(true, forKey: "organizationIdMigrated")
+        if loadedAccounts.count != storedAccounts.count {
+            AppLog.event(.settings, "Removed \(storedAccounts.count - loadedAccounts.count) legacy session-cookie Claude account(s)")
+            saveAccounts()
         }
     }
 
@@ -235,10 +162,9 @@ final class AccountStore: ObservableObject {
 
     /// 保存账户列表到 Keychain
     private func saveAccounts() {
-        // 在调用线程（主线程）快照，避免后台队列直接读取主线程持有的可变数组造成数据竞争
         let snapshot = accounts
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.keychain.saveAccounts(snapshot)
+        saveQueue.async { [keychain] in
+            _ = keychain.saveAccounts(snapshot)
         }
     }
 
@@ -273,7 +199,6 @@ final class AccountStore: ObservableObject {
 
         let wasCurrentAccount = (currentAccountId == account.id)
         accounts.remove(at: index)
-        NotificationManager.shared.resetNotificationStates(for: .claude, accountId: account.id)
 
         // 如果删除的是当前账户，切换到第一个账户
         if wasCurrentAccount {
@@ -331,10 +256,9 @@ final class AccountStore: ObservableObject {
     // MARK: - Codex Account Management
 
     private func saveCodexAccounts() {
-        // 在调用线程（主线程）快照，避免后台队列直接读取主线程持有的可变数组造成数据竞争
         let snapshot = codexAccounts
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.keychain.saveCodexAccounts(snapshot)
+        saveQueue.async { [keychain] in
+            _ = keychain.saveCodexAccounts(snapshot)
         }
     }
 
@@ -385,7 +309,6 @@ final class AccountStore: ObservableObject {
         guard let index = codexAccounts.firstIndex(where: { $0.id == account.id }) else { return }
         let wasCurrent = (currentCodexAccountId == account.id)
         codexAccounts.remove(at: index)
-        NotificationManager.shared.resetNotificationStates(for: .codex, accountId: account.id)
         if wasCurrent {
             currentCodexAccountId = codexAccounts.first?.id
             postAccountChanged(provider: .codex)
@@ -429,8 +352,8 @@ final class AccountStore: ObservableObject {
 
     private func saveGeminiAccounts() {
         let snapshot = geminiAccounts
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.keychain.saveGeminiAccounts(snapshot)
+        saveQueue.async { [keychain] in
+            _ = keychain.saveGeminiAccounts(snapshot)
         }
     }
 
@@ -449,7 +372,6 @@ final class AccountStore: ObservableObject {
                 stored.organizationName = account.organizationName
                 stored.sessionKey = account.sessionKey
             } else {
-                NotificationManager.shared.resetNotificationStates(for: .gemini, accountId: existing.id)
             }
         }
         geminiAccounts = [stored]
@@ -461,7 +383,6 @@ final class AccountStore: ObservableObject {
     func removeGeminiAccount(_ account: Account) {
         guard geminiAccounts.contains(where: { $0.id == account.id }) else { return }
         geminiAccounts.removeAll { $0.id == account.id }
-        NotificationManager.shared.resetNotificationStates(for: .gemini, accountId: account.id)
         AppLog.event(.settings, "Removed Gemini account: \(account.displayName)")
         postAccountChanged(provider: .gemini)
     }
@@ -480,16 +401,5 @@ final class AccountStore: ObservableObject {
             object: nil,
             userInfo: [Notification.UserInfoKey.provider: provider.rawValue]
         )
-    }
-
-    /// 从 UserDefaults 加载组织列表（供 v2.0.x → v2.1.0 迁移时查找组织名称使用）
-    /// - Parameter defaults: UserDefaults 实例
-    /// - Returns: 组织列表，如果加载失败则返回空数组
-    private static func loadOrganizations(from defaults: UserDefaults) -> [Organization] {
-        guard let data = defaults.data(forKey: "cachedOrganizations") else {
-            return []
-        }
-        let decoder = JSONDecoder()
-        return (try? decoder.decode([Organization].self, from: data)) ?? []
     }
 }

@@ -9,7 +9,6 @@
 import SwiftUI
 import AppKit
 import Combine
-import Sparkle
 
 /// 刷新状态管理器
 /// 用于在视图间同步刷新状态，支持响应式更新
@@ -20,18 +19,8 @@ class RefreshState: ObservableObject {
     @Published var refreshingProvider: ProviderType?
     /// 是否可以刷新（防抖控制）
     @Published var canRefresh = true
-    /// 通知消息
-    @Published var notificationMessage: String?
-    /// 通知类型
-    @Published var notificationType: NotificationType = .loading
     /// 各 Provider 最近一次成功获取数据的时间，出错时告诉用户界面上的数据来自什么时候
     @Published var lastSuccessAt: [ProviderType: Date] = [:]
-
-    /// 通知类型
-    enum NotificationType {
-        case loading          // 彩虹加载动画
-        case updateAvailable  // 彩虹文字通知
-    }
 
     func isRefreshingProvider(_ provider: ProviderType) -> Bool {
         isRefreshing && (refreshingProvider == nil || refreshingProvider == provider)
@@ -40,7 +29,7 @@ class RefreshState: ObservableObject {
 
 /// 菜单栏管理器
 /// 负责协调 UI 和数据层，管理设置窗口
-class MenuBarManager: ObservableObject {
+final class MenuBarManager {
     // MARK: - Properties
 
     /// UI 管理器
@@ -49,53 +38,15 @@ class MenuBarManager: ObservableObject {
     private let dataManager = DataRefreshManager()
     /// 设置窗口
     private var settingsWindow: NSWindow?
-    /// 用户设置实例
-    @ObservedObject private var settings = UserSettings.shared
+    private let settings = UserSettings.shared
     /// Combine 订阅集合
     private var cancellables = Set<AnyCancellable>()
-    /// 窗口关闭观察者
-    private var windowCloseObserver: NSObjectProtocol?
-    /// 语言变化观察者
-    private var languageChangeObserver: NSObjectProtocol?
-
-    /// 当前用量数据（从 dataManager 同步）
-    @Published var usageData: UsageData?
-    /// Codex 用量数据（从 dataManager 同步）
-    @Published var codexUsageData: CodexUsageData?
-    /// 加载状态（从 dataManager 同步）
-    @Published var isLoading = false
-    /// 错误消息（从 dataManager 同步）
-    @Published var errorMessage: String?
-    /// 当前错误是否为认证类错误（从 dataManager 同步）
-    @Published var errorRequiresAuthAction = false
-    /// Codex 错误消息（独立于 Claude）
-    @Published var codexErrorMessage: String?
-    /// 当前 Codex 错误是否为认证类错误（从 dataManager 同步）
-    @Published var codexErrorRequiresAuthAction = false
-    /// Codex 三级刷新均失败，需要用户手动重新登录
-    @Published var codexNeedsRelogin = false
-    /// Gemini usage (mirrored from dataManager)
-    @Published var geminiUsageData: GeminiUsageData?
-    @Published var geminiErrorMessage: String?
-    @Published var geminiErrorRequiresAuthAction = false
-    /// Codex 官方重置预告（Beta，从 dataManager 同步）
-    @Published var codexResetAnnouncement: CodexResetAnnouncement?
-    /// 是否有可用更新（由 Sparkle 的 SPUUpdaterDelegate 回调驱动）
-    @Published var hasAvailableUpdate = false
-    /// 最新版本号（来自 Sparkle 发现的 appcast 条目）
-    @Published var latestVersion: String?
-    /// 用户已确认的版本号（点击检查更新后记录）
-    private var acknowledgedVersion: String?
+    /// Observers for the settings window (close / became key); removed when it closes
+    private var settingsWindowObservers: [NSObjectProtocol] = []
 
     /// 刷新状态管理器（从 dataManager 引用）
     var refreshState: RefreshState {
         return dataManager.refreshState
-    }
-
-    /// 是否应该显示徽章和通知（用户未确认时才显示）
-    var shouldShowUpdateBadge: Bool {
-        guard hasAvailableUpdate, let latest = latestVersion else { return false }
-        return acknowledgedVersion != latest
     }
 
     // MARK: - Initialization
@@ -106,58 +57,20 @@ class MenuBarManager: ObservableObject {
         setupSettingsObservers()
     }
 
-    /// 设置数据绑定
-    /// 将 dataManager 的状态同步到 MenuBarManager
+    /// Redraw the menu bar icon when any provider's data changes. @Published fires in willSet, so
+    /// the three are coalesced onto the next main-queue turn and read back from dataManager then:
+    /// one redraw per refresh instead of three, always with the new values.
     private func setupDataBindings() {
-        dataManager.$usageData
-            .sink { [weak self] data in
-                self?.usageData = data
-                self?.updateMenuBarIcon()
-            }
-            .store(in: &cancellables)
-
-        dataManager.$codexUsageData
-            .sink { [weak self] data in
-                self?.codexUsageData = data
-                self?.updateMenuBarIcon()
-            }
-            .store(in: &cancellables)
-
-        dataManager.$geminiUsageData
-            .sink { [weak self] data in
-                self?.geminiUsageData = data
-                self?.updateMenuBarIcon()
-            }
-            .store(in: &cancellables)
-
-        dataManager.$geminiErrorMessage
-            .assign(to: &$geminiErrorMessage)
-
-        dataManager.$geminiErrorRequiresAuthAction
-            .assign(to: &$geminiErrorRequiresAuthAction)
-
-        dataManager.$isLoading
-            .assign(to: &$isLoading)
-
-        dataManager.$errorMessage
-            .assign(to: &$errorMessage)
-
-        dataManager.$errorRequiresAuthAction
-            .assign(to: &$errorRequiresAuthAction)
-
-        dataManager.$codexErrorMessage
-            .assign(to: &$codexErrorMessage)
-
-        dataManager.$codexErrorRequiresAuthAction
-            .assign(to: &$codexErrorRequiresAuthAction)
-
-        dataManager.$codexNeedsRelogin
-            .assign(to: &$codexNeedsRelogin)
-
-        dataManager.$codexResetAnnouncement
-            .assign(to: &$codexResetAnnouncement)
+        Publishers.Merge3(
+            dataManager.$usageData.map { _ in () },
+            dataManager.$codexUsageData.map { _ in () },
+            dataManager.$geminiUsageData.map { _ in () }
+        )
+        .debounce(for: .milliseconds(10), scheduler: DispatchQueue.main)
+        .sink { [weak self] in self?.updateMenuBarIcon() }
+        .store(in: &cancellables)
     }
-    
+
     /// 处理菜单栏图标点击事件
     /// 左键切换弹出窗口，右键显示菜单
     @objc private func handleClick(_ sender: NSStatusBarButton) {
@@ -176,7 +89,7 @@ class MenuBarManager: ObservableObject {
 
     /// 显示右键菜单
     private func showMenu() {
-        let menu = ui.createStandardMenu(hasUpdate: hasAvailableUpdate, shouldShowBadge: shouldShowUpdateBadge, target: self)
+        let menu = ui.createStandardMenu(target: self)
         ui.statusItem.menu = menu
         ui.statusItem.button?.performClick(nil)
         ui.statusItem.menu = nil
@@ -223,12 +136,6 @@ class MenuBarManager: ObservableObject {
         case .accounts:
             closePopover()
             openSettingsWindow(tab: .accounts)
-        case .checkForUpdates:
-            closePopover()
-            checkForUpdates()
-        case .about:
-            closePopover()
-            openSettingsWindow(tab: .about)
         case .claudeStatus:
             closePopover()
             openClaudeStatus()
@@ -286,47 +193,12 @@ class MenuBarManager: ObservableObject {
                 self.ui.animateRemainingModeTransition(
                     from: !to,
                     to: to,
-                    usageData: self.usageData,
-                    codexUsageData: self.codexUsageData,
-                    geminiUsageData: self.geminiUsageData,
-                    hasUpdate: self.hasAvailableUpdate,
-                    shouldShowBadge: self.shouldShowUpdateBadge
+                    usageData: self.dataManager.usageData,
+                    codexUsageData: self.dataManager.codexUsageData,
+                    geminiUsageData: self.dataManager.geminiUsageData
                 )
             }
             .store(in: &cancellables)
-
-        #if DEBUG
-        // customDisplayTypes/iconStyleMode 等几乎所有设置项改动都会 post settingsChanged，
-        // 但只有"调试模拟模式"（debugModeEnabled）下改动才需要立即刷新——那条路径读的是本地
-        // mock 数据（ClaudeAPIService.createMockData），不产生真实网络请求。
-        // 若开发者正用真实账号联调 UI（debugModeEnabled 为 false），customDisplayTypes 这类
-        // 与用量数据无关的设置不该触发真实 API 请求；此前无条件 fetchUsage() 会导致连续勾选/
-        // 取消指标时打出一串真实请求，被 API 判定请求过于频繁（429）。
-        // 防抖仅作为同一批 mock 场景改动（如拖动滑块）的兜底合并，不是本次修复的关键。
-        settingsChanged
-            .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self = self else { return }
-                if self.settings.debugModeEnabled {
-                    // mock 数据不产生真实请求，不受失败退避约束
-                    self.dataManager.fetchUsage(bypassBackoff: true)
-                }
-
-                // 模拟更新开关变化时，直接驱动 Sparkle 徽章状态机（无需真实 appcast）
-                if self.settings.effectiveSimulateUpdateAvailable {
-                    self.hasAvailableUpdate = true
-                    self.latestVersion = "2.0.0"
-                    self.updateMenuBarIcon()
-                    AppLog.trace(.menuBar, "Simulated update mode enabled")
-                } else {
-                    self.hasAvailableUpdate = false
-                    self.latestVersion = nil
-                    self.updateMenuBarIcon()
-                    AppLog.trace(.menuBar, "Simulated update mode disabled")
-                }
-            }
-            .store(in: &cancellables)
-        #endif
 
         NotificationCenter.default.publisher(for: .refreshIntervalChanged)
             .receive(on: DispatchQueue.main)
@@ -380,106 +252,20 @@ class MenuBarManager: ObservableObject {
         // 智能刷新数据
         dataManager.refreshOnPopoverOpen()
 
-        // 显示更新通知（如果有）
-        showUpdateNotificationIfNeeded()
-
         // 创建并设置内容视图
         ui.setPopoverContent(UsageDetailView(
-            usageData: Binding(
-                get: { self.usageData },
-                set: { self.usageData = $0 }
-            ),
-            codexUsageData: Binding(
-                get: { self.codexUsageData },
-                set: { self.codexUsageData = $0 }
-            ),
-            errorMessage: Binding(
-                get: { self.errorMessage },
-                set: { self.errorMessage = $0 }
-            ),
-            errorRequiresAuthAction: Binding(
-                get: { self.errorRequiresAuthAction },
-                set: { _ in }
-            ),
-            codexErrorMessage: Binding(
-                get: { self.codexErrorMessage },
-                set: { self.codexErrorMessage = $0 }
-            ),
-            codexErrorRequiresAuthAction: Binding(
-                get: { self.codexErrorRequiresAuthAction },
-                set: { _ in }
-            ),
-            codexNeedsRelogin: Binding(
-                get: { self.codexNeedsRelogin },
-                set: { _ in }
-            ),
-            codexResetAnnouncement: Binding(
-                get: { self.codexResetAnnouncement },
-                set: { _ in }
-            ),
-            geminiUsageData: Binding(
-                get: { self.geminiUsageData },
-                set: { self.geminiUsageData = $0 }
-            ),
-            geminiErrorMessage: Binding(
-                get: { self.geminiErrorMessage },
-                set: { _ in }
-            ),
-            geminiErrorRequiresAuthAction: Binding(
-                get: { self.geminiErrorRequiresAuthAction },
-                set: { _ in }
-            ),
+            data: dataManager,
             refreshState: self.refreshState,
             onMenuAction: { [weak self] action in
                 self?.handleMenuAction(action)
-            },
-            hasAvailableUpdate: Binding(
-                get: { self.hasAvailableUpdate },
-                set: { self.hasAvailableUpdate = $0 }
-            ),
-            shouldShowUpdateBadge: Binding(
-                get: { self.shouldShowUpdateBadge },
-                set: { _ in }
-            )
+            }
         ))
 
-        // 打开 popover
         ui.openPopover(relativeTo: button)
-
-        // 启动刷新定时器
-        startPopoverRefreshTimer()
     }
 
-    /// 显示更新通知（如果需要）
-    private func showUpdateNotificationIfNeeded() {
-        guard shouldShowUpdateBadge else { return }
-
-        dataManager.refreshState.notificationMessage = L.Update.Notification.available
-        dataManager.refreshState.notificationType = .updateAvailable
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-            self?.dataManager.refreshState.notificationMessage = nil
-        }
-    }
-
-    /// 关闭弹出窗口
     private func closePopover() {
         ui.closePopover()
-
-        // 清理刷新定时器
-        dataManager.stopPopoverRefreshTimer()
-    }
-
-    /// 更新弹出窗口内容
-    private func updatePopoverContent() {
-        objectWillChange.send()
-    }
-
-    /// 启动弹出窗口刷新定时器
-    private func startPopoverRefreshTimer() {
-        dataManager.startPopoverRefreshTimer { [weak self] in
-            self?.updatePopoverContent()
-        }
     }
     
     // MARK: - Data Fetching
@@ -499,10 +285,6 @@ class MenuBarManager: ObservableObject {
         openSettingsWindow(tab: .accounts)
     }
 
-    @objc func openAbout() {
-        openSettingsWindow(tab: .about)
-    }
-
     /// 切换账户
     /// - Parameter sender: 发送菜单项，representedObject 包含 Account 对象
     @objc func switchAccount(_ sender: NSMenuItem) {
@@ -520,46 +302,12 @@ class MenuBarManager: ObservableObject {
         settings.switchToCodexAccount(account)
     }
 
-    @objc func checkForUpdates() {
-        // 记录用户已确认当前版本，隐藏徽章与彩虹文字
-        if let version = latestVersion {
-            acknowledgedVersion = version
-            objectWillChange.send()
-            updateMenuBarIcon()
-        }
-
-        // 交给 Sparkle：模态对话框、下载进度、EdDSA 签名校验和重启都由它处理。
-        // 通过 AppDelegate.shared 访问控制器是因为 `NSApp.delegate as? AppDelegate`
-        // 在 NSApplicationDelegateAdaptor 包装下不能可靠转换。
-        guard let appDelegate = AppDelegate.shared else {
-            AppLog.error(.menuBar, "Update check aborted: AppDelegate.shared is not set")
-            return
-        }
-        appDelegate.updaterController.checkForUpdates(self)
-    }
-    
-    // MARK: - Update Status（由 Sparkle 驱动）
-
-    /// Sparkle 发现可用更新时调用：点亮徽章 / 彩虹文字状态机。
-    func applyUpdateAvailable(version: String?) {
-        hasAvailableUpdate = true
-        latestVersion = version
-        updateMenuBarIcon()
-    }
-
-    /// Sparkle 未发现更新时调用：清除徽章状态。
-    func applyUpdateNotFound() {
-        hasAvailableUpdate = false
-        latestVersion = nil
-        updateMenuBarIcon()
-    }
-
     /// 设置窗口的内容尺寸，与 SettingsView 的 .frame 保持一致
     private static let settingsWindowSize = NSSize(width: 500, height: 550)
 
     /// 打开设置窗口
     /// - Parameter tab: 要显示的标签页
-    private func openSettingsWindow(tab: SettingsTab) {
+    func openSettingsWindow(tab: SettingsTab) {
         if settingsWindow == nil {
             // 切换为 regular 模式，使应用显示在 Dock 中
             NSApp.setActivationPolicy(.regular)
@@ -582,60 +330,36 @@ class MenuBarManager: ObservableObject {
             // 和下面每次都居中的行为互相打架，谁生效取决于时序
             settingsWindow?.setContentSize(Self.settingsWindowSize)
 
-            // 移除旧的观察者（如果存在）
-            if let observer = windowCloseObserver {
-                NotificationCenter.default.removeObserver(observer)
-            }
-            
-            // 添加窗口关闭观察者
-            windowCloseObserver = NotificationCenter.default.addObserver(
+            let closeObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification,
                 object: settingsWindow,
                 queue: .main
             ) { [weak self] _ in
-                // 窗口关闭时切换回 accessory 模式（不显示在 Dock）
+                guard let self else { return }
+                // Back to accessory mode (no Dock icon) once Settings closes
                 NSApp.setActivationPolicy(.accessory)
-
-                self?.settingsWindow = nil
-                if self?.settings.hasAnyValidCredentials == true
-                    && self?.usageData == nil
-                    && self?.codexUsageData == nil
-                    && self?.geminiUsageData == nil {
-                    self?.startRefreshing()
+                self.settingsWindow = nil
+                self.settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
+                self.settingsWindowObservers.removeAll()
+                if self.settings.hasAnyValidCredentials
+                    && self.dataManager.usageData == nil
+                    && self.dataManager.codexUsageData == nil
+                    && self.dataManager.geminiUsageData == nil {
+                    self.startRefreshing()
                 }
             }
 
-            // 添加窗口获得焦点观察者 - 当设置窗口成为 key window 时关闭 popover
-            NotificationCenter.default.addObserver(
+            // Close the popover when Settings becomes key
+            let keyObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.didBecomeKeyNotification,
                 object: settingsWindow,
                 queue: .main
             ) { [weak self] _ in
-                #if DEBUG
-                // Debug模式：如果开启了"保持详情窗口打开"，则不自动关闭
-                if UserSettings.shared.effectiveDebugKeepDetailWindowOpen {
-                    return
-                }
-                #endif
-
                 if self?.ui.popover.isShown == true {
                     self?.closePopover()
                 }
             }
-
-            // 移除旧的语言变化观察者（如果存在）
-            if let observer = languageChangeObserver {
-                NotificationCenter.default.removeObserver(observer)
-            }
-
-            // 添加语言变化观察者 - 当语言切换时更新窗口标题
-            languageChangeObserver = NotificationCenter.default.addObserver(
-                forName: .languageChanged,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                self?.settingsWindow?.title = L.Window.settingsTitle
-            }
+            settingsWindowObservers = [closeObserver, keyObserver]
         }
 
         // 先激活应用，再居中和显示窗口。
@@ -664,7 +388,7 @@ class MenuBarManager: ObservableObject {
 
     /// 更新菜单栏图标
     private func updateMenuBarIcon() {
-        ui.updateMenuBarIcon(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, hasUpdate: hasAvailableUpdate, shouldShowBadge: shouldShowUpdateBadge)
+        ui.updateMenuBarIcon(usageData: dataManager.usageData, codexUsageData: dataManager.codexUsageData, geminiUsageData: dataManager.geminiUsageData)
     }
     
     // MARK: - Cleanup
@@ -672,20 +396,8 @@ class MenuBarManager: ObservableObject {
     /// 清理所有资源
     /// 在应用退出时调用，停止所有定时器并移除所有观察者
     func cleanup() {
-        // 停止 popover 刷新定时器
-        dataManager.stopPopoverRefreshTimer()
-
-        // 清理窗口观察者
-        if let observer = windowCloseObserver {
-            NotificationCenter.default.removeObserver(observer)
-            windowCloseObserver = nil
-        }
-
-        // 清理语言变化观察者
-        if let observer = languageChangeObserver {
-            NotificationCenter.default.removeObserver(observer)
-            languageChangeObserver = nil
-        }
+        settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
+        settingsWindowObservers.removeAll()
 
         // 取消所有 Combine 订阅
         cancellables.removeAll()

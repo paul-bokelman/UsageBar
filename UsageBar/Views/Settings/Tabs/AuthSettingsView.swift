@@ -5,9 +5,8 @@
 //  Created by Claude Code on 2025-12-02.
 //  Copyright © 2025 f-is-h. All rights reserved.
 //
-//  账户详情卡片、添加账户流程、说明/诊断卡片分别拆到
-//  AuthSettingsView+AccountDetail.swift / +AddAccount.swift / +Help.swift，
-//  保持本文件体量可控。跨文件共享的 @State 因此不能标 private（extension 无法跨文件访问）。
+//  Account detail cards live in AuthSettingsView+AccountDetail.swift. @State shared
+//  with that extension can't be private (extensions can't see private members across files).
 
 import SwiftUI
 
@@ -15,15 +14,8 @@ import SwiftUI
 /// 使用卡片式布局，用于管理多账户
 struct AuthSettingsView: View {
     @ObservedObject var settings = UserSettings.shared
-    @State var isAddingAccount = false
-    @State var newSessionKey = ""
-    @State var newAlias = ""
-    @State var isValidating = false
-    @State var validationError: String?
-    @State var isShowingPassword = false
     @State var showDeleteConfirmation = false
     @State var accountToDelete: Account?
-    @State var successMessage: String?
     @State var showDeleteCodexConfirmation = false
     @State var codexAccountToDelete: Account?
     @State var showDeleteGeminiConfirmation = false
@@ -32,31 +24,7 @@ struct AuthSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                if isAddingAccount {
-                    // 添加账户视图
-                    addAccountView
-                } else {
-                    // 多组织添加成功提示
-                    if let message = successMessage {
-                        HStack(spacing: 8) {
-                            Image(systemName: "info.circle.fill")
-                                .foregroundColor(.blue)
-                            Text(message)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Spacer()
-                            Button(action: { successMessage = nil }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .focusable(false)
-                        }
-                        .padding(12)
-                        .background(Color.blue.opacity(0.08))
-                        .cornerRadius(8)
-                    }
-
+                Group {
                     // 账户列表视图
                     accountListView
 
@@ -73,12 +41,6 @@ struct AuthSettingsView: View {
                     if let currentGeminiAccount = settings.currentGeminiAccount {
                         currentGeminiAccountDetailView(account: currentGeminiAccount)
                     }
-
-                    // 说明卡片
-                    howToCard
-
-                    // 诊断卡片
-                    diagnosticsCard
                 }
             }
             .padding()
@@ -197,19 +159,6 @@ struct AuthSettingsView: View {
                     help: "\(ProviderType.claude.displayName) \(L.WebLogin.browserLogin)"
                 ) {
                     WebLoginWindowManager.shared.showLoginWindow()
-                }
-
-                addAccountActionButton(
-                    provider: .claude,
-                    title: L.WebLogin.manualInput,
-                    help: L.SettingsAuth.manualInputClaudeOnlyHelp
-                ) {
-                    withAnimation {
-                        isAddingAccount = true
-                        newSessionKey = ""
-                        newAlias = ""
-                        validationError = nil
-                    }
                 }
 
                 addAccountActionButton(

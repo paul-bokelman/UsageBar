@@ -88,14 +88,15 @@ final class GeminiAPIService {
     }
 
     /// Antigravity's server rejects requests whose User-Agent doesn't start with `antigravity`.
-    static var userAgent: String {
+    /// Computed once per launch (the version lookup goes through LaunchServices).
+    static let userAgent: String = {
         #if arch(arm64)
         let arch = "arm64"
         #else
         let arch = "amd64"
         #endif
         return "antigravity/\(antigravityVersion) darwin/\(arch)"
-    }
+    }()
 
     /// Whether Antigravity's keychain item exists. Reads attributes only, so macOS doesn't prompt.
     nonisolated static func antigravityCredentialExists() -> Bool {
@@ -143,11 +144,6 @@ final class GeminiAPIService {
 
     /// Async variant used by DataRefreshManager. Concurrent callers share one fetch.
     func fetchUsageResult() async -> Result<GeminiUsageData, Error> {
-        #if DEBUG
-        if UserSettings.shared.debugModeEnabled {
-            return .success(Self.mockData())
-        }
-        #endif
         guard UserSettings.shared.hasValidGeminiCredentials else {
             return .failure(UsageError.noCredentials)
         }
@@ -389,27 +385,4 @@ final class GeminiAPIService {
         }.value
     }
 
-    // MARK: - Mock
-
-    #if DEBUG
-    static func mockData() -> GeminiUsageData {
-        let settings = UserSettings.shared
-        return GeminiUsageData(
-            fiveHour: .init(percentage: settings.debugCodexPrimaryPercentage, resetsAt: Date().addingTimeInterval(2.5 * 3600)),
-            weekly: .init(percentage: settings.debugCodexSecondaryPercentage, resetsAt: Date().addingTimeInterval(3.2 * 86400)),
-            thirdPartyFiveHour: .init(percentage: 12, resetsAt: Date().addingTimeInterval(1.5 * 3600)),
-            thirdPartyWeekly: .init(percentage: 4, resetsAt: Date().addingTimeInterval(5 * 86400))
-        )
-    }
-    #endif
-}
-
-// MARK: - UsageProvider
-
-extension GeminiAPIService: UsageProvider {
-    var providerType: ProviderType { .gemini }
-
-    func cancelAllRequests() {
-        // Fetches are single-flight and short; nothing to cancel eagerly.
-    }
 }

@@ -14,7 +14,7 @@ struct DataSettingsView: View {
     @ObservedObject private var settings = UserSettings.shared
 
     var body: some View {
-        DocsScrollView {
+        ScrollView {
             VStack(spacing: 16) {
                 // 刷新设置卡片
                 SettingCard(
@@ -50,29 +50,6 @@ struct DataSettingsView: View {
                                 .frame(width: 120)
                             }
                             .padding(.leading, 20)
-                        }
-                    }
-                }
-
-                // 通知设置卡片
-                NotificationSection()
-
-                // Codex 重置预告卡片（Beta）：状态驱动，只登录 Claude 时完全不出现这个词
-                if settings.hasValidCodexCredentials {
-                    SettingCard(
-                        icon: "bell.and.waves.left.and.right",
-                        iconColor: .teal,
-                        title: L.SettingsGeneral.codexAnnouncementSection,
-                        hint: L.SettingsGeneral.codexAnnouncementHint
-                    ) {
-                        HStack {
-                            Toggle("", isOn: $settings.showCodexResetAnnouncement)
-                                .toggleStyle(.switch)
-                                .controlSize(.mini)
-                                .focusable(false)
-                                .labelsHidden()
-                            Text(L.SettingsGeneral.codexAnnouncementEnable)
-                            Spacer()
                         }
                     }
                 }

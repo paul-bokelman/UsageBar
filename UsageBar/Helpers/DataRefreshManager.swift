@@ -11,8 +11,8 @@ import Combine
 import AppKit
 
 /// 数据刷新管理器
-/// 负责管理所有数据刷新、定时器、更新检查和重置验证逻辑
-class DataRefreshManager: ObservableObject {
+/// 负责管理所有数据刷新、定时器和重置验证逻辑
+final class DataRefreshManager: ObservableObject {
 
     // MARK: - Dependencies
 
@@ -20,10 +20,8 @@ class DataRefreshManager: ObservableObject {
     private let apiService = ClaudeAPIService()
     /// Codex API 服务实例
     private let codexApiService = CodexAPIService()
-    /// Gemini usage reader (hidden signed-in web page)
+    /// Gemini usage reader (Antigravity quota endpoint)
     private let geminiApiService = GeminiAPIService.shared
-    /// Codex 重置预告服务实例（Beta，第三方数据源）——独立于用量刷新链路
-    private let codexAnnouncementService = CodexResetAnnouncementService()
     /// 定时器管理器
     private let timerManager = TimerManager()
     /// 用户设置实例
@@ -46,10 +44,6 @@ class DataRefreshManager: ObservableObject {
     @Published var codexErrorMessage: String?
     /// 当前 codexErrorMessage 是否为认证类错误，语义与 errorRequiresAuthAction 相同
     @Published var codexErrorRequiresAuthAction = false
-    /// Codex 官方重置预告（Beta，第三方数据源）。完全旁路 refreshState/isLoading/codexErrorMessage——
-    /// 失败静默契约：无论「没有预告」「网络失败」「解析失败」「功能已关闭」，UI 表现都必须是 nil，
-    /// 逐像素一致，绝不打扰用户（见项目计划文档）。
-    @Published var codexResetAnnouncement: CodexResetAnnouncement?
     /// Gemini usage (nil when no Gemini account or the fetch failed)
     @Published var geminiUsageData: GeminiUsageData?
     /// Gemini error message, independent of Claude/Codex
@@ -75,79 +69,25 @@ class DataRefreshManager: ObservableObject {
     private let minimumAnimationDuration: TimeInterval = 1.0
     /// App Nap 防护活动令牌
     private var refreshActivity: NSObjectProtocol?
-    /// 系统唤醒观察者令牌
-    private var wakeObserver: NSObjectProtocol?
+    /// Wake / screen-sleep / session observers
+    private var workspaceObservers: [NSObjectProtocol] = []
+    /// Polling is paused while the display sleeps or the user session is switched out
+    private var isPaused = false
+    /// The reset time each provider's verification timers are armed for (skip re-arming the same one)
+    private var armedResetVerification: [ProviderType: Date] = [:]
     /// Codex 三级刷新全部失败，需要用户手动重新登录
     /// 暴露给 UI 层以显示"重新登录"按钮
     @Published private(set) var codexNeedsRelogin = false
-    /// Codex 过期通知已发送，防止重复打扰
-    private var codexSessionExpiredNotified = false
     /// Claude 用量拉取的失败退避状态（限流/5xx/网络错误后暂停自动刷新，见 UsageFetchBackoffPolicy）
     private var claudeBackoff = UsageFetchBackoffPolicy.State.initial
     /// Codex 用量拉取的失败退避状态
     private var codexBackoff = UsageFetchBackoffPolicy.State.initial
     /// Gemini fetch backoff state
     private var geminiBackoff = UsageFetchBackoffPolicy.State.initial
-    /// Gemini session-expired notification already sent for this sign-in
-    private var geminiSessionExpiredNotified = false
 
-    private var shouldFetchGeminiUsage: Bool {
-        #if DEBUG
-        if settings.debugModeEnabled
-            && settings.displayMode == .custom
-            && !settings.customDisplayMenuBarOnly
-            && !settings.customDisplayTypes.contains(where: { $0.provider == .gemini }) {
-            return false
-        }
-        return settings.debugModeEnabled || settings.hasValidGeminiCredentials
-        #else
-        return settings.hasValidGeminiCredentials
-        #endif
-    }
-
-    private var shouldFetchClaudeUsage: Bool {
-        #if DEBUG
-        if shouldSuppressDebugClaudeUsageForDisplayOptions {
-            return false
-        }
-        return settings.debugModeEnabled || settings.hasValidCredentials
-        #else
-        return settings.hasValidCredentials
-        #endif
-    }
-
-    private var shouldSuppressDebugClaudeUsageForDisplayOptions: Bool {
-        #if DEBUG
-        return settings.debugModeEnabled
-            && settings.displayMode == .custom
-            && !settings.customDisplayMenuBarOnly
-            && !settings.customDisplayTypes.contains { $0.provider == .claude }
-        #else
-        return false
-        #endif
-    }
-
-    private var shouldSuppressDebugCodexUsageForDisplayOptions: Bool {
-        #if DEBUG
-        return settings.debugModeEnabled
-            && settings.displayMode == .custom
-            && !settings.customDisplayMenuBarOnly
-            && !settings.customDisplayTypes.contains { $0.provider == .codex }
-        #else
-        return false
-        #endif
-    }
-
-    private var shouldFetchCodexUsage: Bool {
-        #if DEBUG
-        if shouldSuppressDebugCodexUsageForDisplayOptions {
-            return false
-        }
-        return settings.debugModeEnabled || settings.hasValidCodexCredentials
-        #else
-        return settings.hasValidCodexCredentials
-        #endif
-    }
+    private var shouldFetchGeminiUsage: Bool { settings.hasValidGeminiCredentials }
+    private var shouldFetchClaudeUsage: Bool { settings.hasValidCredentials }
+    private var shouldFetchCodexUsage: Bool { settings.hasValidCodexCredentials }
 
     /// 定时器标识符统一定义在 TimerManager.Identifier，避免两处各自为政
     private typealias TimerID = TimerManager.Identifier
@@ -155,7 +95,7 @@ class DataRefreshManager: ObservableObject {
     // MARK: - Initialization
 
     init() {
-        setupWakeObserver()
+        setupWorkspaceObservers()
     }
 
     // MARK: - Data Fetching
@@ -248,9 +188,6 @@ class DataRefreshManager: ObservableObject {
                 case .none:
                     self.clearCodexUsageState()
                 }
-            } else if !codexEnabled {
-                // 仅在未配置 Codex 时清理；因退避跳过时要保留错误提示
-                self.clearCodexUsageState()
             }
 
             if fetchGemini {
@@ -263,31 +200,19 @@ class DataRefreshManager: ObservableObject {
                 case .none:
                     self.clearGeminiUsageState()
                 }
-            } else if !geminiEnabled {
-                self.clearGeminiUsageState()
             }
 
             // 处理 Claude 结果
             if fetchClaude {
                 switch claudeResult {
                 case .success(let data):
-                    let previousData = self.usageData
                     self.usageData = data
                     self.errorMessage = nil
                     self.errorRequiresAuthAction = false
                     self.recordFetchSuccess(for: .claude)
                     monitoringUtilizations[.claude] = data.percentage
 
-                    NotificationManager.shared.checkAndNotify(usageData: data, previousData: previousData)
-
-                    let newResetsAt = data.resetsAt
-                    let hasResetChanged = hasResetTimeChanged(from: self.lastResetsAt, to: newResetsAt)
-                    if hasResetChanged {
-                        self.cancelResetVerification()
-                    } else if let resetsAt = newResetsAt {
-                        self.scheduleResetVerification(resetsAt: resetsAt)
-                    }
-                    self.lastResetsAt = newResetsAt
+                    self.updateResetVerification(for: .claude, previous: &self.lastResetsAt, new: data.resetsAt)
 
                 case .failure(let error):
                     self.errorMessage = error.localizedDescription
@@ -304,11 +229,13 @@ class DataRefreshManager: ObservableObject {
         }
     }
 
+    // Clearing runs on every tick for unconfigured providers; assign only when something changes so
+    // @Published doesn't redraw the icon and popover for nil → nil.
     private func clearClaudeUsageState() {
-        usageData = nil
-        refreshState.lastSuccessAt[.claude] = nil
+        if usageData != nil { usageData = nil }
+        if refreshState.lastSuccessAt[.claude] != nil { refreshState.lastSuccessAt[.claude] = nil }
         lastResetsAt = nil
-        cancelResetVerification()
+        cancelResetVerification(for: .claude)
     }
 
     /// 判断错误是否需要用户去设置里处理认证信息（区别于限流/网络等可自愈的瞬时错误）
@@ -322,33 +249,30 @@ class DataRefreshManager: ObservableObject {
     }
 
     private func clearCodexUsageState(clearError: Bool = true) {
-        codexUsageData = nil
-        refreshState.lastSuccessAt[.codex] = nil
+        if codexUsageData != nil { codexUsageData = nil }
+        if refreshState.lastSuccessAt[.codex] != nil { refreshState.lastSuccessAt[.codex] = nil }
         if clearError {
-            codexErrorMessage = nil
-            codexErrorRequiresAuthAction = false
+            if codexErrorMessage != nil { codexErrorMessage = nil }
+            if codexErrorRequiresAuthAction { codexErrorRequiresAuthAction = false }
         }
         lastCodexResetsAt = nil
-        cancelCodexResetVerification()
+        cancelResetVerification(for: .codex)
     }
 
     private func clearGeminiUsageState(clearError: Bool = true) {
-        geminiUsageData = nil
-        refreshState.lastSuccessAt[.gemini] = nil
+        if geminiUsageData != nil { geminiUsageData = nil }
+        if refreshState.lastSuccessAt[.gemini] != nil { refreshState.lastSuccessAt[.gemini] = nil }
         if clearError {
-            geminiErrorMessage = nil
-            geminiErrorRequiresAuthAction = false
+            if geminiErrorMessage != nil { geminiErrorMessage = nil }
+            if geminiErrorRequiresAuthAction { geminiErrorRequiresAuthAction = false }
         }
     }
 
     private func processGeminiSuccess(_ data: GeminiUsageData) {
         recordFetchSuccess(for: .gemini)
-        let previous = geminiUsageData
         geminiUsageData = data
         geminiErrorMessage = nil
         geminiErrorRequiresAuthAction = false
-        geminiSessionExpiredNotified = false
-        NotificationManager.shared.checkAndNotify(geminiUsageData: data, previousData: previous)
     }
 
     private func presentGeminiFailure(_ error: Error) {
@@ -359,10 +283,6 @@ class DataRefreshManager: ObservableObject {
         geminiErrorRequiresAuthAction = requiresAuthAction(error)
         if case GeminiFetchError.signedOut = error {
             clearGeminiUsageState(clearError: false)
-            if !geminiSessionExpiredNotified {
-                geminiSessionExpiredNotified = true
-                NotificationManager.shared.sendGeminiSessionExpiredNotification()
-            }
         }
     }
 
@@ -432,14 +352,6 @@ class DataRefreshManager: ObservableObject {
         beginRefreshActivity()
         fetchUsage()
         restartTimer()
-        startCodexTokenRefreshTimer()
-
-        #if DEBUG
-        // 🧪 测试：确保图标显示徽章
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            self?.objectWillChange.send()
-        }
-        #endif
     }
 
     /// 刷新间隔变化时调用（智能模式切档、用户修改刷新模式或间隔）
@@ -448,20 +360,6 @@ class DataRefreshManager: ObservableObject {
     ///   与刚完成的请求相隔不到 1 秒；日志里 Claude OAuth 用量接口对这种连发的第二个请求返回了 429
     func handleRefreshIntervalChanged() {
         restartTimer()
-    }
-
-    /// 启动 Popover 刷新定时器
-    /// 用于在 popover 打开时以 1 秒间隔触发 UI 更新
-    /// - Parameter updateHandler: 每秒调用的更新闭包
-    func startPopoverRefreshTimer(updateHandler: @escaping () -> Void) {
-        timerManager.schedule(TimerID.popoverRefresh, interval: 1.0, repeats: true) {
-            updateHandler()
-        }
-    }
-
-    /// 停止 Popover 刷新定时器
-    func stopPopoverRefreshTimer() {
-        timerManager.invalidate(TimerID.popoverRefresh)
     }
 
     /// 记录一次请求已发出，并把主定时器顺延一个完整间隔
@@ -476,16 +374,10 @@ class DataRefreshManager: ObservableObject {
     /// 根据用户设置的刷新频率重新创建定时器
     private func restartTimer() {
         timerManager.invalidate(TimerID.mainRefresh)
+        guard !isPaused else { return }
         let interval = TimeInterval(settings.effectiveRefreshInterval)
         timerManager.schedule(TimerID.mainRefresh, interval: interval, repeats: true) { [weak self] in
             self?.fetchUsage()
-        }
-    }
-
-    /// 启动 Codex accessToken 独立续期计时器（固定10分钟，与用量拉取解耦）
-    private func startCodexTokenRefreshTimer() {
-        timerManager.schedule(TimerID.codexTokenRefresh, interval: 10 * 60, repeats: true) { [weak self] in
-            self?.codexApiService.proactivelyRefreshIfNeeded()
         }
     }
 
@@ -508,19 +400,47 @@ class DataRefreshManager: ObservableObject {
         }
     }
 
-    /// 注册系统唤醒监听
-    /// 系统从睡眠唤醒后立即刷新数据，防止定时器在睡眠期间暂停导致长时间不更新
-    private func setupWakeObserver() {
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            AppLog.event(.refresh, "System woke from sleep; refreshing immediately")
-            // 延迟 3 秒等待网络恢复后再请求
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                self?.fetchUsage()
-            }
+    /// Sleep/wake handling.
+    /// - Wake: refresh after 3s (network needs a moment); timers don't fire during sleep.
+    /// - Display sleep / session switched out: stop polling (no one can see the menu bar) and
+    ///   release the App Nap assertion; resume with one refresh when the screen comes back.
+    private func setupWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        func observe(_ name: Notification.Name, _ handler: @escaping (DataRefreshManager) -> Void) {
+            workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                handler(self)
+            })
+        }
+        observe(NSWorkspace.didWakeNotification) { manager in
+            AppLog.event(.refresh, "System woke from sleep; refreshing shortly")
+            manager.resumeAfterPause()
+        }
+        observe(NSWorkspace.screensDidSleepNotification) { $0.pause(reason: "display asleep") }
+        observe(NSWorkspace.sessionDidResignActiveNotification) { $0.pause(reason: "session inactive") }
+        observe(NSWorkspace.screensDidWakeNotification) { $0.resumeAfterPause() }
+        observe(NSWorkspace.sessionDidBecomeActiveNotification) { $0.resumeAfterPause() }
+    }
+
+    private func pause(reason: String) {
+        guard !isPaused else { return }
+        isPaused = true
+        timerManager.invalidate(TimerID.mainRefresh)
+        endRefreshActivity()
+        AppLog.event(.refresh, "Polling paused (\(reason))")
+    }
+
+    private func resumeAfterPause() {
+        let wasPaused = isPaused
+        isPaused = false
+        if wasPaused {
+            beginRefreshActivity()
+            AppLog.event(.refresh, "Polling resumed")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, !self.isPaused else { return }
+            self.fetchUsage()
+            self.restartTimer()
         }
     }
 
@@ -531,9 +451,6 @@ class DataRefreshManager: ObservableObject {
     /// 那时的数据已是最新，重复请求只会形成连发（日志里连发正是触发 429 的原因）
     func refreshOnPopoverOpen() {
         let now = Date()
-
-        // 独立旁支，放在最前面：即使下面因最小间隔提前 return，预告检查仍应按自己的频率策略执行
-        fetchCodexResetAnnouncementIfNeeded()
 
         // 用户打开详细界面，强制切换到活跃模式（1分钟刷新）
         if settings.refreshMode == .smart {
@@ -560,54 +477,6 @@ class DataRefreshManager: ObservableObject {
 
     /// 打开 Popover 触发刷新的最小间隔：挡住快速开关弹窗造成的连发
     private static let popoverOpenMinimumInterval: TimeInterval = 10
-
-    // MARK: - Codex Reset Announcement (Beta)
-
-    /// 独立于用量刷新链路的旁支：Codex 官方重置预告（第三方数据源 codex-reset.com）。
-    /// 频率/退避/缓存全部委托给 CodexResetAnnouncementService（内部用
-    /// CodexAnnouncementFetchPolicy 判定，安静期/关闭状态下几乎不产生网络请求）。
-    /// 绝不触碰 refreshState/isLoading/codexErrorMessage——失败静默契约（见项目计划文档）。
-    private func fetchCodexResetAnnouncementIfNeeded() {
-        guard settings.showCodexResetAnnouncement else {
-            if codexResetAnnouncement != nil {
-                setCodexResetAnnouncement(nil)
-            }
-            return
-        }
-
-        #if DEBUG
-        // 调试模式下预告完全由调试场景决定，不发真实请求：此时用量本身就是模拟数据，
-        // 混进真实预告反而没法验收；选 .off 即不显示。不要求已登录 Codex 账户。
-        // 真实预告很罕见（历史上约 10/53 次事件），没有这个开关几乎无法验收 UI。
-        if settings.debugModeEnabled {
-            setCodexResetAnnouncement(settings.debugCodexAnnouncementScenario.mockAnnouncement())
-            return
-        }
-        #endif
-        let codexActive = settings.hasValidCodexCredentials
-
-        guard codexActive else {
-            if codexResetAnnouncement != nil {
-                setCodexResetAnnouncement(nil)
-            }
-            return
-        }
-
-        codexAnnouncementService.announcement { [weak self] announcement in
-            self?.setCodexResetAnnouncement(announcement)
-        }
-    }
-
-    /// `UsageDetailView` 通过 @Binding 接收 codexResetAnnouncement，但它自己不持有
-    /// DataRefreshManager/MenuBarManager 作为 @ObservedObject——只有它实际观察的
-    /// `refreshState` 发布变更时，body 才会重新求值、重新读取 binding 的最新值
-    /// （其余数据字段能"自动"刷新，都是搭了 fetchUsage() 结束时必然重置
-    /// refreshState.isRefreshing 的顺风车）。这里手动 ping 一次 refreshState 的
-    /// objectWillChange，不改动它任何实际字段，因此不会触发刷新动画/加载态。
-    private func setCodexResetAnnouncement(_ announcement: CodexResetAnnouncement?) {
-        codexResetAnnouncement = announcement
-        refreshState.objectWillChange.send()
-    }
 
     /// 处理手动刷新
     /// 防抖机制：10秒内只能刷新一次
@@ -714,20 +583,12 @@ class DataRefreshManager: ObservableObject {
 
             switch result {
             case .success(let data):
-                let previousData = self.usageData
                 self.usageData = data
                 self.errorMessage = nil
                 self.errorRequiresAuthAction = false
-                NotificationManager.shared.checkAndNotify(usageData: data, previousData: previousData)
                 self.recordFetchSuccess(for: .claude)
                 self.settings.updateSmartMonitoringMode(providerUtilizations: [.claude: data.percentage])
-                let newResetsAt = data.resetsAt
-                if hasResetTimeChanged(from: self.lastResetsAt, to: newResetsAt) {
-                    self.cancelResetVerification()
-                } else if let resetsAt = newResetsAt {
-                    self.scheduleResetVerification(resetsAt: resetsAt)
-                }
-                self.lastResetsAt = newResetsAt
+                self.updateResetVerification(for: .claude, previous: &self.lastResetsAt, new: data.resetsAt)
             case .failure(let error):
                 // 保留缓存数据（与 fetchUsage 的失败路径一致），瞬时错误下 UI 只显示小叹号
                 self.errorMessage = error.localizedDescription
@@ -801,18 +662,10 @@ class DataRefreshManager: ObservableObject {
     ///   会让同一轮计数两次、降档速度翻倍；只刷新 Codex 的路径自行调用 updateSmartMonitoringMode(codex:)
     private func processCodexSuccess(_ data: CodexUsageData) {
         recordFetchSuccess(for: .codex)
-        let previousCodexData = codexUsageData
         codexUsageData = data
         codexErrorMessage = nil
         codexErrorRequiresAuthAction = false
-        NotificationManager.shared.checkAndNotify(codexUsageData: data, previousData: previousCodexData)
-        let newCodexResetsAt = data.primary?.resetsAt
-        if hasResetTimeChanged(from: lastCodexResetsAt, to: newCodexResetsAt) {
-            cancelCodexResetVerification()
-        } else if let resetsAt = newCodexResetsAt {
-            scheduleCodexResetVerification(resetsAt: resetsAt)
-        }
-        lastCodexResetsAt = newCodexResetsAt
+        updateResetVerification(for: .codex, previous: &lastCodexResetsAt, new: data.primary?.resetsAt)
     }
 
     private func attemptTokenRefreshAndRetry() {
@@ -908,19 +761,12 @@ class DataRefreshManager: ObservableObject {
     /// 重置重登状态（用户主动刷新时调用，允许再次尝试三级刷新链）
     private func resetCodexReloginState() {
         codexNeedsRelogin = false
-        codexSessionExpiredNotified = false
     }
 
     /// 标记需要重登，发送系统通知（仅一次）
     /// cookie 账户在三级刷新链全部失败后到达这里；OAuth 账户在续期失败、access_token 也已不可用时到达
     private func markCodexNeedsRelogin() {
         codexNeedsRelogin = true
-        if !codexSessionExpiredNotified {
-            codexSessionExpiredNotified = true
-            if settings.notificationsEnabled {
-                NotificationManager.shared.sendCodexSessionExpiredNotification()
-            }
-        }
         codexErrorMessage = UsageError.sessionExpired.localizedDescription
         codexErrorRequiresAuthAction = true
         clearCodexUsageState(clearError: false)
@@ -953,7 +799,6 @@ class DataRefreshManager: ObservableObject {
 
         case .gemini:
             geminiBackoff = .initial
-            geminiSessionExpiredNotified = false
             clearGeminiUsageState()
             if shouldFetchGeminiUsage {
                 fetchGeminiOnly()
@@ -966,7 +811,6 @@ class DataRefreshManager: ObservableObject {
             clearClaudeUsageState()
             clearCodexUsageState()
             clearGeminiUsageState()
-            NotificationManager.shared.resetAllNotificationStates()
             fetchUsage()
         }
     }
@@ -1096,83 +940,41 @@ class DataRefreshManager: ObservableObject {
 
     // MARK: - Reset Verification
 
-    /// 取消所有重置验证定时器
-    private func cancelResetVerification() {
-        timerManager.invalidate(TimerID.resetVerify1)
-        timerManager.invalidate(TimerID.resetVerify2)
-        timerManager.invalidate(TimerID.resetVerify3)
+    /// After each successful fetch: if the window already rolled over, stop verifying; otherwise arm
+    /// verification for its reset time (once per reset time, not on every fetch).
+    private func updateResetVerification(for provider: ProviderType, previous: inout Date?, new: Date?) {
+        if hasResetTimeChanged(from: previous, to: new) {
+            cancelResetVerification(for: provider)
+        } else if let resetsAt = new, armedResetVerification[provider] != resetsAt {
+            scheduleResetVerification(for: provider, resetsAt: resetsAt)
+        }
+        previous = new
     }
 
-    /// 安排重置时间验证
-    /// 在重置时间过后的1秒、10秒、30秒分别触发一次刷新
-    /// - Parameter resetsAt: 用量重置时间
-    private func scheduleResetVerification(resetsAt: Date) {
-        // 清除旧的验证定时器
-        cancelResetVerification()
+    private func cancelResetVerification(for provider: ProviderType) {
+        armedResetVerification[provider] = nil
+        for step in 1...3 { timerManager.invalidate(TimerID.resetVerify(provider, step)) }
+    }
 
-        // 计算距离重置时间的间隔
+    /// Refreshes just this provider 1s, 10s and 30s after its window resets, so the ring drops to 0
+    /// right away instead of on the next regular tick.
+    private func scheduleResetVerification(for provider: ProviderType, resetsAt: Date) {
+        cancelResetVerification(for: provider)
         let timeUntilReset = resetsAt.timeIntervalSinceNow
+        guard timeUntilReset > 0 else { return }
+        armedResetVerification[provider] = resetsAt
+        AppLog.trace(.refresh, "\(provider.displayName) reset verification armed for \(LogFormatting.iso8601(resetsAt))")
 
-        // 只有重置时间在未来才安排验证
-        guard timeUntilReset > 0 else {
-            AppLog.trace(.refresh, "Claude reset time already passed; not scheduling reset verification")
-            return
-        }
-
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        formatter.timeZone = TimeZone.current
-        AppLog.event(.refresh, "Scheduling Claude reset verification for \(formatter.string(from: resetsAt))")
-
-        // 重置后1秒验证
-        timerManager.schedule(TimerID.resetVerify1, interval: timeUntilReset + 1, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Claude reset verification +1s: refreshing")
-            self?.fetchUsage()
-        }
-
-        // 重置后10秒验证
-        timerManager.schedule(TimerID.resetVerify2, interval: timeUntilReset + 10, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Claude reset verification +10s: refreshing")
-            self?.fetchUsage()
-        }
-
-        // 重置后30秒验证
-        timerManager.schedule(TimerID.resetVerify3, interval: timeUntilReset + 30, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Claude reset verification +30s: refreshing")
-            self?.fetchUsage()
-        }
-    }
-
-    // MARK: - Codex Reset Verification
-
-    private func cancelCodexResetVerification() {
-        timerManager.invalidate(TimerID.codexResetVerify1)
-        timerManager.invalidate(TimerID.codexResetVerify2)
-        timerManager.invalidate(TimerID.codexResetVerify3)
-    }
-
-    private func scheduleCodexResetVerification(resetsAt: Date) {
-        cancelCodexResetVerification()
-
-        let timeUntilReset = resetsAt.timeIntervalSinceNow
-        guard timeUntilReset > 0 else {
-            AppLog.trace(.refresh, "Codex reset time already passed; not scheduling reset verification")
-            return
-        }
-
-        timerManager.schedule(TimerID.codexResetVerify1, interval: timeUntilReset + 1, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Codex reset verification +1s: refreshing")
-            self?.fetchUsage()
-        }
-
-        timerManager.schedule(TimerID.codexResetVerify2, interval: timeUntilReset + 10, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Codex reset verification +10s: refreshing")
-            self?.fetchUsage()
-        }
-
-        timerManager.schedule(TimerID.codexResetVerify3, interval: timeUntilReset + 30, repeats: false) { [weak self] in
-            AppLog.trace(.refresh, "Codex reset verification +30s: refreshing")
-            self?.fetchUsage()
+        for (step, delay) in [(1, 1.0), (2, 10.0), (3, 30.0)] {
+            timerManager.schedule(TimerID.resetVerify(provider, step), interval: timeUntilReset + delay, repeats: false) { [weak self] in
+                guard let self, !self.isPaused, self.isBackoffElapsed(for: provider, now: Date()) else { return }
+                AppLog.trace(.refresh, "\(provider.displayName) reset verification +\(Int(delay))s: refreshing")
+                switch provider {
+                case .claude: self.fetchClaudeOnly()
+                case .codex: self.fetchCodexOnly()
+                case .gemini: self.fetchGeminiOnly()
+                }
+            }
         }
     }
 
@@ -1182,10 +984,8 @@ class DataRefreshManager: ObservableObject {
     func cleanup() {
         timerManager.invalidateAll()
         endRefreshActivity()
-        if let observer = wakeObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            wakeObserver = nil
-        }
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        workspaceObservers.removeAll()
     }
 
     deinit {

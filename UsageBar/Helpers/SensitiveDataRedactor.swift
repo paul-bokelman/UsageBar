@@ -11,7 +11,14 @@ import Foundation
 /// 敏感数据脱敏工具
 /// 提供统一的敏感信息脱敏方法，用于日志记录和诊断报告
 /// 支持 Organization ID、Session Key 和文本中的敏感信息脱敏
-class SensitiveDataRedactor {
+nonisolated final class SensitiveDataRedactor {
+    // Compiled once: redaction runs on every log line
+    private static let sessionKeyRegex = try! NSRegularExpression(pattern: "sessionKey[=:]\\s*[\"']?([a-zA-Z0-9-]{20,})[\"']?", options: .caseInsensitive)
+    private static let orgIdRegex = try! NSRegularExpression(pattern: "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", options: .caseInsensitive)
+    private static let cookieRegex = try! NSRegularExpression(pattern: "Cookie:\\s*sessionKey=([a-zA-Z0-9-]{20,})", options: .caseInsensitive)
+    private static let tokenFieldRegex = try! NSRegularExpression(pattern: "\"(access_?token|refresh_?token|id_?token|session_?token|token|authorization)\"\\s*:\\s*\"[^\"]+\"", options: .caseInsensitive)
+    private static let jwtRegex = try! NSRegularExpression(pattern: "eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]+", options: [])
+
     // MARK: - Public Methods
 
     /// 脱敏 Organization ID
@@ -91,8 +98,8 @@ class SensitiveDataRedactor {
 
         // 脱敏 Session Key (保留前4位和后4位)
         // 匹配模式: sessionKey=xxx 或 sessionKey: xxx
-        let sessionKeyPattern = "sessionKey[=:]\\s*[\"']?([a-zA-Z0-9-]{20,})[\"']?"
-        if let regex = try? NSRegularExpression(pattern: sessionKeyPattern, options: .caseInsensitive) {
+        do {
+            let regex = Self.sessionKeyRegex
             let range = NSRange(sanitized.startIndex..., in: sanitized)
             sanitized = regex.stringByReplacingMatches(
                 in: sanitized,
@@ -104,8 +111,8 @@ class SensitiveDataRedactor {
 
         // 脱敏 Organization ID (UUID 格式)
         // 匹配模式: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-        let orgIdPattern = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-        if let regex = try? NSRegularExpression(pattern: orgIdPattern, options: .caseInsensitive) {
+        do {
+            let regex = Self.orgIdRegex
             let range = NSRange(sanitized.startIndex..., in: sanitized)
             sanitized = regex.stringByReplacingMatches(
                 in: sanitized,
@@ -117,8 +124,8 @@ class SensitiveDataRedactor {
 
         // 脱敏 Cookie 中的 sessionKey
         // 匹配模式: Cookie: sessionKey=xxx
-        let cookiePattern = "Cookie:\\s*sessionKey=([a-zA-Z0-9-]{20,})"
-        if let regex = try? NSRegularExpression(pattern: cookiePattern, options: .caseInsensitive) {
+        do {
+            let regex = Self.cookieRegex
             let range = NSRange(sanitized.startIndex..., in: sanitized)
             sanitized = regex.stringByReplacingMatches(
                 in: sanitized,
@@ -141,8 +148,8 @@ class SensitiveDataRedactor {
         var sanitized = text
 
         // JSON 里的令牌字段：accessToken / access_token / refresh_token / id_token / token / authorization
-        let tokenFieldPattern = "\"(access_?token|refresh_?token|id_?token|session_?token|token|authorization)\"\\s*:\\s*\"[^\"]+\""
-        if let regex = try? NSRegularExpression(pattern: tokenFieldPattern, options: .caseInsensitive) {
+        do {
+            let regex = Self.tokenFieldRegex
             let range = NSRange(sanitized.startIndex..., in: sanitized)
             sanitized = regex.stringByReplacingMatches(
                 in: sanitized,
@@ -153,8 +160,8 @@ class SensitiveDataRedactor {
         }
 
         // 裸 JWT（三段 base64url）：兜住不在已知字段名下的令牌
-        let jwtPattern = "eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]+"
-        if let regex = try? NSRegularExpression(pattern: jwtPattern, options: []) {
+        do {
+            let regex = Self.jwtRegex
             let range = NSRange(sanitized.startIndex..., in: sanitized)
             sanitized = regex.stringByReplacingMatches(
                 in: sanitized,

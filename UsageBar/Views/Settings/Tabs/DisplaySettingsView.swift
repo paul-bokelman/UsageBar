@@ -14,7 +14,7 @@ struct DisplaySettingsView: View {
     @ObservedObject private var settings = UserSettings.shared
 
     var body: some View {
-        DocsScrollView {
+        ScrollView {
             VStack(spacing: 16) {
                 MenuBarAppearanceSection()
                 LimitSelectionSection()

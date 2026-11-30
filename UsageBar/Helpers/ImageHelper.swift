@@ -41,33 +41,26 @@ enum ImageHelper {
         }
     }
 
-    /// 创建应用图标（非模板模式，指定宽高）
-    /// - Parameters:
-    ///   - width: 图标宽度
-    ///   - height: 图标高度
-    /// - Returns: 指定尺寸的应用图标，如果无法加载则返回 nil
-    static func createAppIcon(width: CGFloat, height: CGFloat) -> NSImage? {
-        guard let appIcon = NSImage(named: "AppIcon") else { return nil }
-        guard let iconCopy = appIcon.copy() as? NSImage else { return nil }
-        iconCopy.isTemplate = false
-        iconCopy.size = NSSize(width: width, height: height)
-        return iconCopy
-    }
-
     // MARK: - Codex Icon
 
     /// 同尺寸返回缓存的同一实例，原因见 `iconCache`。
     /// lockFocus 按当时主屏倍率出位图，倍率也进 key，1x/Retina 屏之间切换时重新生成
     static func createCodexIcon(size: CGFloat) -> NSImage? {
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
-        return cachedIcon(key: "CodexIcon-\(size)@\(scale)x") {
-            createSquareIcon(named: "CodexIcon", size: size, isTemplate: false, sourceInset: 2)
-        }
+        createSquareIcon(named: "CodexIcon", size: size, isTemplate: false, sourceInset: 2)
     }
 
     /// 从资源中创建正方形图标。部分透明 PNG 的边缘 RGB 不是透明白，
     /// 直接缩放时会被 AppKit 采样成细暗线，因此这里先居中裁方并略微内收。
+    /// Cached per name/size/template/inset and screen scale (lockFocus rasterizes at the main
+    /// screen's scale); resampling the large source PNGs on every menu bar redraw was wasteful.
     static func createSquareIcon(named name: String, size: CGFloat, isTemplate: Bool, sourceInset: CGFloat = 0) -> NSImage? {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        return cachedIcon(key: "\(name)-\(size)-t\(isTemplate)-i\(sourceInset)@\(scale)x") {
+            renderSquareIcon(named: name, size: size, isTemplate: isTemplate, sourceInset: sourceInset)
+        }
+    }
+
+    private static func renderSquareIcon(named name: String, size: CGFloat, isTemplate: Bool, sourceInset: CGFloat) -> NSImage? {
         guard let source = NSImage(named: name) else { return nil }
         let targetSize = NSSize(width: size, height: size)
         let image = NSImage(size: targetSize)
@@ -99,23 +92,6 @@ enum ImageHelper {
         return image
     }
 
-    // MARK: - System Images
-
-    /// 创建系统符号图像
-    /// - Parameters:
-    ///   - systemName: SF Symbols 名称
-    ///   - size: 图像大小
-    ///   - weight: 符号粗细
-    /// - Returns: 创建的系统图像，如果无法加载则返回 nil
-    static func createSystemImage(
-        systemName: String,
-        size: CGFloat,
-        weight: NSFont.Weight = .regular
-    ) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: size, weight: weight)
-        return NSImage(systemSymbolName: systemName, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config)
-    }
 }
 
 // MARK: - Gemini mark
@@ -146,7 +122,12 @@ extension ImageHelper {
     }
 
     /// Gemini brand icon drawn in code (no bundled asset). Template mode draws a solid sparkle.
+    /// Cached so SwiftUI sees the same instance across renders (see `iconCache`).
     static func createGeminiIcon(size: CGFloat, isTemplate: Bool) -> NSImage {
+        cachedIcon(key: "Gemini-\(size)-t\(isTemplate)") { renderGeminiIcon(size: size, isTemplate: isTemplate) }!
+    }
+
+    private static func renderGeminiIcon(size: CGFloat, isTemplate: Bool) -> NSImage {
         let targetSize = NSSize(width: size, height: size)
         let image = NSImage(size: targetSize, flipped: false) { rect in
             let inset = rect.insetBy(dx: rect.width * 0.06, dy: rect.height * 0.06)

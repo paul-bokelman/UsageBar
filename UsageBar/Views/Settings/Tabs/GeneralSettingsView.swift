@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Combine
 import ServiceManagement
 
 /// 「通用」设置页
@@ -18,25 +19,8 @@ struct GeneralSettingsView: View {
     @State private var errorMessage = ""
 
     var body: some View {
-        DocsScrollView {
+        ScrollView {
             VStack(spacing: 16) {
-                // 语言设置卡片
-                SettingCard(
-                    icon: "globe",
-                    iconColor: .orange,
-                    title: L.SettingsGeneral.languageSection,
-                    hint: L.SettingsGeneral.languageHint
-                ) {
-                    Picker("", selection: $settings.language) {
-                        ForEach(AppLanguage.allCases, id: \.self) { lang in
-                            Text(lang.localizedName).tag(lang)
-                        }
-                    }
-                    .pickerStyle(.radioGroup)
-                    .labelsHidden()
-                    .focusable(false)
-                }
-
                 // 开机启动设置卡片
                 SettingCard(
                     icon: "power",
@@ -77,31 +61,22 @@ struct GeneralSettingsView: View {
                     .focusable(false)
                 }
                 .padding(.top, 8)
-
-                #if DEBUG
-                GeneralSettingsDebugSection()
-                #endif
             }
             .padding()
         }
         .onAppear {
-            // 设置页面打开时同步状态
             settings.syncLaunchAtLoginStatus()
-
-            // 监听错误通知
-            NotificationCenter.default.addObserver(
-                forName: .launchAtLoginError,
-                object: nil,
-                queue: .main
-            ) { notification in
-                handleLaunchError(notification)
-            }
+        }
+        // onReceive is torn down with the view; a block observer added in onAppear leaked
+        // and stacked a new handler every time the tab was opened
+        .onReceive(NotificationCenter.default.publisher(for: .launchAtLoginError).receive(on: DispatchQueue.main)) { notification in
+            handleLaunchError(notification)
         }
         .alert(isPresented: $showErrorAlert) {
             Alert(
                 title: Text(L.LaunchAtLogin.errorTitle),
                 message: Text(errorMessage),
-                dismissButton: .default(Text(L.Update.okButton))
+                dismissButton: .default(Text("OK"))
             )
         }
     }

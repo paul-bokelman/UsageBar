@@ -213,6 +213,8 @@ final class CodexTokenRefreshCoordinator: NSObject {
     private func finish(result: Result<String, Error>) {
         isRefreshing = false
         dataTask = nil
+        // A URLSession retains its delegate queue and connections until invalidated
+        urlSession?.finishTasksAndInvalidate()
         urlSession = nil
         refreshingFromToken = nil
         let cb = completion

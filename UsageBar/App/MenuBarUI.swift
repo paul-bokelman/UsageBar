@@ -71,10 +71,6 @@ class MenuBarUI: NSObject {
         let usageData: UsageData?
         let codexUsageData: CodexUsageData?
         let geminiUsageData: GeminiUsageData?
-        let hasUpdate: Bool
-        let shouldShowBadge: Bool
-        /// 实际是否画徽章
-        var showBadge: Bool { hasUpdate && shouldShowBadge }
     }
 
     // MARK: - Initialization
@@ -219,29 +215,6 @@ class MenuBarUI: NSObject {
 
         // 让窗口成为 key window，显示 Focus 状态
         popoverWindow.makeKey()
-
-        #if DEBUG
-        // 根据调试开关设置背景颜色
-        if settings.effectiveDebugKeepDetailWindowOpen {
-            // 开启时：纯白色不透明背景
-            popoverWindow.backgroundColor = NSColor.white
-            popoverWindow.isOpaque = true
-            // 设置内容视图的背景
-            if let contentView = popover.contentViewController?.view {
-                contentView.wantsLayer = true
-                contentView.layer?.backgroundColor = NSColor.white.cgColor
-            }
-        } else {
-            // 关闭时：使用默认透明背景
-            popoverWindow.backgroundColor = NSColor.clear
-            popoverWindow.isOpaque = false
-            // 恢复内容视图的透明背景
-            if let contentView = popover.contentViewController?.view {
-                contentView.wantsLayer = true
-                contentView.layer?.backgroundColor = NSColor.clear.cgColor
-            }
-        }
-        #endif
     }
 
     /// 关闭弹出窗口
@@ -271,7 +244,11 @@ class MenuBarUI: NSObject {
             object: popover,
             queue: .main
         ) { [weak self] _ in
-            self?.removePopoverObservers()
+            guard let self else { return }
+            self.removePopoverObservers()
+            // Drop the view tree while closed: it observes the data manager and would keep
+            // invalidating on every refresh. It's rebuilt on the next open anyway.
+            self.popover.contentViewController = nil
         }
     }
 
@@ -294,12 +271,6 @@ class MenuBarUI: NSObject {
             guard let self, self.popover.isShown,
                   let frame = self.popover.contentViewController?.view.window?.frame,
                   !frame.contains(NSEvent.mouseLocation) else { return }
-
-            #if DEBUG
-            if UserSettings.shared.effectiveDebugKeepDetailWindowOpen {
-                return
-            }
-            #endif
 
             // 等小弹窗的收起动画走完再关主界面，它还挂在主界面上时关闭可能不生效
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
@@ -324,14 +295,6 @@ class MenuBarUI: NSObject {
         // 使用全局事件监听器监听鼠标点击事件
         popoverCloseObserver = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self = self, self.popover.isShown else { return }
-
-            #if DEBUG
-            // Debug模式：如果开启了"保持详情窗口打开"，则不自动关闭
-            if UserSettings.shared.effectiveDebugKeepDetailWindowOpen {
-                return
-            }
-            #endif
-
             self.closePopover()
         }
     }
@@ -357,14 +320,6 @@ class MenuBarUI: NSObject {
             queue: .main
         ) { [weak self] _ in
             guard let self = self, self.popover.isShown else { return }
-
-            #if DEBUG
-            // Debug模式：如果开启了"保持详情窗口打开"，则不自动关闭
-            if UserSettings.shared.effectiveDebugKeepDetailWindowOpen {
-                return
-            }
-            #endif
-
             self.closePopover()
         }
     }
@@ -381,12 +336,7 @@ class MenuBarUI: NSObject {
 
     /// 创建标准菜单
     /// 用于右键菜单和弹出窗口中的三点菜单
-    /// - Parameters:
-    ///   - hasUpdate: 是否有可用更新
-    ///   - shouldShowBadge: 是否显示更新徽章
-    ///   - target: 菜单项目标对象
-    /// - Returns: 配置好的 NSMenu 实例
-    func createStandardMenu(hasUpdate: Bool, shouldShowBadge: Bool, target: AnyObject?) -> NSMenu {
+    func createStandardMenu(target: AnyObject?) -> NSMenu {
         let menu = NSMenu()
 
         // 账户选择子菜单（多账户时显示）
@@ -445,58 +395,9 @@ class MenuBarUI: NSObject {
         setMenuItemIcon(accountsItem, systemName: "key.horizontal")
         menu.addItem(accountsItem)
 
-        // 检查更新
-        let updateItem = NSMenuItem(
-            title: "",
-            action: #selector(MenuBarManager.checkForUpdates),
-            keyEquivalent: "u"
-        )
-        updateItem.target = target
-
-        // 根据是否有更新设置不同的样式
-        if hasUpdate {
-            // 有更新：显示彩虹文字
-            let baseText = L.Menu.checkUpdates
-            let highlightText = L.Update.Notification.badgeMenu
-            let title = "\(baseText)\t\(highlightText)"
-
-            let highlightLocation = baseText.utf16.count + 1
-            let highlightLength = highlightText.utf16.count
-            let highlightRange = NSRange(location: highlightLocation, length: highlightLength)
-
-            let attributedTitle = createRainbowText(title, highlightRange: highlightRange)
-            updateItem.attributedTitle = attributedTitle
-
-            // 徽章图标：仅在用户未确认时显示
-            if shouldShowBadge {
-                if let badgeImage = createBadgeIcon() {
-                    assignIcon(badgeImage, to: updateItem)
-                }
-            } else {
-                setMenuItemIcon(updateItem, systemName: "arrow.triangle.2.circlepath")
-            }
-        } else {
-            // 无更新：普通样式
-            updateItem.title = L.Menu.checkUpdates
-            setMenuItemIcon(updateItem, systemName: "arrow.triangle.2.circlepath")
-        }
-
-        menu.addItem(updateItem)
-
-        // 关于
-        let aboutItem = NSMenuItem(
-            title: L.Menu.about,
-            action: #selector(MenuBarManager.openAbout),
-            keyEquivalent: ""
-        )
-        aboutItem.target = target
-        setMenuItemIcon(aboutItem, systemName: "info.circle")
-        menu.addItem(aboutItem)
-
         menu.addItem(NSMenuItem.separator())
 
-
-        // 服务状态页：只在排查故障时才用，放在赞助组之后
+        // 服务状态页：只在排查故障时才用
         if !settings.accounts.isEmpty {
             let claudeStatusItem = NSMenuItem(
                 title: L.Menu.claudeStatus,
@@ -633,78 +534,10 @@ class MenuBarUI: NSObject {
         return submenu
     }
 
-    /// 创建彩虹文字 NSAttributedString
-    /// - Parameters:
-    ///   - text: 完整文本
-    ///   - highlightRange: 需要高亮的范围
-    /// - Returns: 带彩虹效果的属性字符串
-    private func createRainbowText(_ text: String, highlightRange: NSRange) -> NSAttributedString {
-        let attributedString = NSMutableAttributedString(string: text)
-
-        let font = NSFont.menuFont(ofSize: 0)
-        attributedString.addAttribute(.font, value: font, range: NSRange(location: 0, length: text.utf16.count))
-
-        let paragraphStyle = NSMutableParagraphStyle()
-        let nsText = text as NSString
-        let baseText = nsText.substring(to: highlightRange.location)
-        let baseTextSize = (baseText as NSString).size(withAttributes: [.font: font])
-
-        let tabLocation = baseTextSize.width + 20
-        let tabStop = NSTextTab(textAlignment: .left, location: tabLocation, options: [:])
-        paragraphStyle.tabStops = [tabStop]
-
-        attributedString.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: text.utf16.count))
-
-        let colors: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple]
-        let highlightText = nsText.substring(with: highlightRange) as String
-
-        var utf16Offset = 0
-        for (index, char) in highlightText.enumerated() {
-            let charString = String(char)
-            let charUtf16Count = charString.utf16.count
-            let colorIndex = index % colors.count
-
-            attributedString.addAttribute(
-                .foregroundColor,
-                value: colors[colorIndex],
-                range: NSRange(location: highlightRange.location + utf16Offset, length: charUtf16Count)
-            )
-
-            utf16Offset += charUtf16Count
-        }
-
-        return attributedString
-    }
-
-    /// 创建徽章图标（小红点）
-    /// - Returns: 带徽章的图标
-    private func createBadgeIcon() -> NSImage? {
-        let size = NSSize(width: 16, height: 16)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        if let icon = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil) {
-            icon.size = NSSize(width: 12, height: 12)
-            icon.draw(in: NSRect(x: 0, y: 2, width: 12, height: 12))
-        }
-
-        NSColor.systemRed.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 10, y: 10, width: 6, height: 6)).fill()
-
-        image.unlockFocus()
-        image.isTemplate = true
-        return image
-    }
-
     // MARK: - Icon Management
 
     /// 更新菜单栏图标
-    /// - Parameters:
-    ///   - usageData: Claude 用量数据
-    ///   - codexUsageData: Codex 用量数据
-    ///   - hasUpdate: 是否有可用更新
-    ///   - shouldShowBadge: 是否显示更新徽章
-    func updateMenuBarIcon(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, hasUpdate: Bool, shouldShowBadge: Bool) {
+    func updateMenuBarIcon(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil) {
         guard let button = statusItem.button else { return }
 
         // 切换动画进行中：把新数据交给动画，下一帧自然带上，不在这里抢着画
@@ -712,18 +545,12 @@ class MenuBarUI: NSObject {
             transitionSnapshot = IconSnapshot(
                 usageData: usageData,
                 codexUsageData: codexUsageData,
-                geminiUsageData: geminiUsageData,
-                hasUpdate: hasUpdate,
-                shouldShowBadge: shouldShowBadge
+                geminiUsageData: geminiUsageData
             )
             return
         }
 
-        // 确定是否实际显示徽章
-        let showBadge = hasUpdate && shouldShowBadge
-
-        // 生成缓存键
-        let cacheKey = generateCacheKey(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, hasUpdate: showBadge)
+        let cacheKey = generateCacheKey(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData)
 
         // 尝试从缓存获取
         if let cachedImage = iconCache[cacheKey] {
@@ -736,7 +563,6 @@ class MenuBarUI: NSObject {
             usageData: usageData,
             codexUsageData: codexUsageData,
             geminiUsageData: geminiUsageData,
-            hasUpdate: showBadge,
             button: button
         )
 
@@ -763,16 +589,12 @@ class MenuBarUI: NSObject {
         to: Bool,
         usageData: UsageData?,
         codexUsageData: CodexUsageData?,
-        geminiUsageData: GeminiUsageData? = nil,
-        hasUpdate: Bool,
-        shouldShowBadge: Bool
+        geminiUsageData: GeminiUsageData? = nil
     ) {
         let snapshot = IconSnapshot(
             usageData: usageData,
             codexUsageData: codexUsageData,
-            geminiUsageData: geminiUsageData,
-            hasUpdate: hasUpdate,
-            shouldShowBadge: shouldShowBadge
+            geminiUsageData: geminiUsageData
         )
 
         // 没有状态栏按钮，或压根没数据可画（图标是固定的占位/分隔线），
@@ -782,9 +604,7 @@ class MenuBarUI: NSObject {
             updateMenuBarIcon(
                 usageData: usageData,
                 codexUsageData: codexUsageData,
-                geminiUsageData: geminiUsageData,
-                hasUpdate: hasUpdate,
-                shouldShowBadge: shouldShowBadge
+                geminiUsageData: geminiUsageData
             )
             return
         }
@@ -830,7 +650,6 @@ class MenuBarUI: NSObject {
             usageData: snapshot.usageData,
             codexUsageData: snapshot.codexUsageData,
             geminiUsageData: snapshot.geminiUsageData,
-            hasUpdate: snapshot.showBadge,
             button: button
         )
         iconRenderer.transition = nil
@@ -843,9 +662,7 @@ class MenuBarUI: NSObject {
         updateMenuBarIcon(
             usageData: snapshot.usageData,
             codexUsageData: snapshot.codexUsageData,
-            geminiUsageData: snapshot.geminiUsageData,
-            hasUpdate: snapshot.hasUpdate,
-            shouldShowBadge: snapshot.shouldShowBadge
+            geminiUsageData: snapshot.geminiUsageData
         )
     }
 
@@ -865,12 +682,7 @@ class MenuBarUI: NSObject {
     }
 
     /// 生成图标缓存键
-    /// - Parameters:
-    ///   - usageData: Claude 用量数据
-    ///   - codexUsageData: Codex 用量数据
-    ///   - hasUpdate: 是否有更新徽章
-    /// - Returns: 缓存键字符串
-    private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, hasUpdate: Bool) -> String {
+    private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil) -> String {
         let isMulti = settings.isMultiProviderActive
         guard let data = usageData else {
             var key = "no_data_\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_\(settings.displayMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
@@ -904,11 +716,6 @@ class MenuBarUI: NSObject {
                 }
             }
             key += geminiCacheKeyPart(geminiUsageData, includeTypes: codexUsageData == nil)
-
-            if hasUpdate {
-                key += "_badge"
-            }
-
             return key
         }
 
@@ -940,11 +747,6 @@ class MenuBarUI: NSObject {
             }
         }
         key += geminiCacheKeyPart(geminiUsageData, includeTypes: false)
-
-        if hasUpdate {
-            key += "_badge"
-        }
-
         return key
     }
 
@@ -958,6 +760,9 @@ class MenuBarUI: NSObject {
         }
         key += gemini.fiveHour.map { "_gm5\(Int($0.percentage))" } ?? "_gm5nil"
         key += gemini.weekly.map { "_gmw\(Int($0.percentage))" } ?? "_gmwnil"
+        // Antigravity's Claude/GPT pool is drawn in smart mode too; leaving it out served stale icons
+        key += gemini.thirdPartyFiveHour.map { "_ag5\(Int($0.percentage))" } ?? "_ag5nil"
+        key += gemini.thirdPartyWeekly.map { "_agw\(Int($0.percentage))" } ?? "_agwnil"
         return key
     }
 

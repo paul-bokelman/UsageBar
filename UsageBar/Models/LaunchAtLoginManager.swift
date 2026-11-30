@@ -78,14 +78,14 @@ final class LaunchAtLoginManager: ObservableObject {
 
     /// 从系统读取实际状态并更新
     /// 替代原 syncLaunchAtLoginStatus，应用启动和 didBecomeActive 时调用
-    func refreshStatus() {
+    /// - Parameter force: publish even when unchanged. The toggle paths need that so a failed
+    ///   change makes the Toggle snap back; the app-activation sync doesn't, and republishing there
+    ///   redrew every settings view on each activation.
+    func refreshStatus(force: Bool = true) {
         let newStatus = SMAppService.mainApp.status
         DispatchQueue.main.async {
-            // @Published 赋值即使值不变也会触发 objectWillChange，
-            // 确保 Toggle 在失败路径下也能重新读取 isEnabled 并弹回
+            guard force || self.status != newStatus else { return }
             self.status = newStatus
-            // 镜像写入 UserDefaults，兼容任何仍读取这个 key 的旧逻辑（目前没有）
-            self.defaults.set(newStatus == .enabled, forKey: "launchAtLogin")
         }
         AppLog.trace(.settings, "Launch-at-login status is now \(String(describing: newStatus))")
     }

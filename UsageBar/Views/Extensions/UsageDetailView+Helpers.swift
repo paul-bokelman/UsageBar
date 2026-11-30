@@ -10,37 +10,34 @@ import SwiftUI
 
 // MARK: - Helper Methods Extension
 
-extension UsageDetailView {
+// MARK: - Spinning
 
-    // MARK: - Animation Methods
+/// Continuous rotation for loading indicators. Driven by a TimelineView so only the spinning view
+/// redraws each frame (a @State angle on the popover root used to re-render everything at 60 Hz).
+struct SpinningModifier: ViewModifier {
+    /// Turns per second; negative spins counter-clockwise
+    let speed: Double
+    let active: Bool
 
-    /// 启动旋转动画
-    func startRotationAnimation() {
-        // 清除旧的定时器
-        stopRotationAnimation()
-
-        // 重置角度
-        rotationAngle = 0
-
-        // 创建新的定时器，每 0.016 秒更新一次（约 60fps）
-        animationTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { _ in
-            withAnimation(.linear(duration: 0.016)) {
-                rotationAngle += 6  // 每帧旋转 6 度，1秒完成一圈
-                if rotationAngle >= 360 {
-                    rotationAngle -= 360
-                }
+    func body(content: Content) -> some View {
+        if active {
+            TimelineView(.animation) { context in
+                let seconds = context.date.timeIntervalSinceReferenceDate
+                content.rotationEffect(.degrees((seconds * 360 * speed).truncatingRemainder(dividingBy: 360)))
             }
+        } else {
+            content
         }
     }
+}
 
-    /// 停止旋转动画
-    func stopRotationAnimation() {
-        animationTimer?.invalidate()
-        animationTimer = nil
-        withAnimation(.default) {
-            rotationAngle = 0
-        }
+extension View {
+    func spinning(speed: Double = 1, active: Bool = true) -> some View {
+        modifier(SpinningModifier(speed: speed, active: active))
     }
+}
+
+extension UsageDetailView {
 
     /// 加载动画视图
     /// 根据claudeAnimationType返回不同的加载效果
@@ -68,7 +65,7 @@ extension UsageDetailView {
                 style: StrokeStyle(lineWidth: 10, lineCap: .round)
             )
             .frame(width: 100, height: 100)
-            .rotationEffect(.degrees(rotationAngle))
+            .spinning()
     }
 
     /// 效果2：虚线旋转
@@ -80,7 +77,7 @@ extension UsageDetailView {
                 style: StrokeStyle(lineWidth: 10, lineCap: .round, dash: [10, 8])
             )
             .frame(width: 100, height: 100)
-            .rotationEffect(.degrees(rotationAngle))
+            .spinning()
     }
 
     /// 效果3：脉冲效果
@@ -94,7 +91,7 @@ extension UsageDetailView {
                     style: StrokeStyle(lineWidth: 8, lineCap: .round)
                 )
                 .frame(width: 90, height: 90)
-                .rotationEffect(.degrees(rotationAngle))
+                .spinning()
 
             // 外圈 - 慢速脉冲
             Circle()
@@ -104,7 +101,7 @@ extension UsageDetailView {
                     style: StrokeStyle(lineWidth: 6, lineCap: .round)
                 )
                 .frame(width: 100, height: 100)
-                .rotationEffect(.degrees(-rotationAngle * 0.7))
+                .spinning(speed: -0.7)
         }
     }
 
@@ -120,7 +117,7 @@ extension UsageDetailView {
                 style: StrokeStyle(lineWidth: 3, lineCap: .round)
             )
             .frame(width: 114, height: 114)
-            .rotationEffect(.degrees(-rotationAngle))  // 逆时针旋转
+            .spinning(speed: -1)  // 逆时针旋转
     }
 
     /// 外侧圆环的虚线加载动画（逆时针旋转）
@@ -132,7 +129,7 @@ extension UsageDetailView {
                 style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [8, 6])
             )
             .frame(width: 114, height: 114)
-            .rotationEffect(.degrees(-rotationAngle))  // 逆时针旋转
+            .spinning(speed: -1)  // 逆时针旋转
     }
 
     /// 外侧圆环的脉冲加载动画（逆时针旋转）
@@ -144,7 +141,7 @@ extension UsageDetailView {
                 style: StrokeStyle(lineWidth: 3, lineCap: .round)
             )
             .frame(width: 114, height: 114)
-            .rotationEffect(.degrees(-rotationAngle * 0.7))  // 慢速逆时针旋转
+            .spinning(speed: -0.7)  // 慢速逆时针旋转
     }
 
     /// 外侧圆环加载动画视图（根据claudeAnimationType返回对应效果）
@@ -236,49 +233,6 @@ extension UsageDetailView {
         return UsageColorScheme.sevenDayColorSwiftUI(percentage)
     }
 
-    /// 获取主要限制的颜色（根据数据类型自动选择绿/橙/红或紫色系）
-    func colorForPrimary(_ data: UsageData) -> Color {
-        if let fiveHour = data.fiveHour {
-            // 有5小时限制数据，使用绿/橙/红
-            return colorForPercentage(fiveHour.percentage)
-        } else if let sevenDay = data.sevenDay {
-            // 只有7天限制数据，使用紫色系
-            return colorForSevenDay(sevenDay.percentage)
-        }
-        return .gray
-    }
 
     // MARK: - Text Helper Methods
-
-    /// 创建彩虹文字
-    /// - Parameter text: 要显示的文本
-    /// - Returns: 带彩虹效果的文本视图
-    @ViewBuilder
-    func rainbowText(_ text: String) -> some View {
-        Text(text)
-            .foregroundStyle(
-                LinearGradient(
-                    colors: [.red, .orange, .yellow, .green, .blue, .purple, .red],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-    }
-
-    /// 创建菜单更新文本（部分文字带颜色）
-    /// - Returns: 带颜色的AttributedString
-    func createUpdateMenuText() -> AttributedString {
-        let baseText = L.Menu.checkUpdates
-        let badgeText = L.Update.Notification.badgeShort
-        let fullText = baseText + "   " + badgeText
-
-        var attributedString = AttributedString(fullText)
-
-        // 找到徽章文本的范围并设置颜色
-        if let range = attributedString.range(of: badgeText) {
-            attributedString[range].foregroundColor = .orange
-        }
-
-        return attributedString
-    }
 }

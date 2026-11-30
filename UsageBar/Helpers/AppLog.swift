@@ -36,7 +36,9 @@ nonisolated enum AppLog {
 
     /// 开发期细节。Release 下只进系统日志的 .debug（实测不落盘），不占用户磁盘。
     static func trace(_ category: LogCategory, _ message: @autoclosure () -> String) {
+        #if DEBUG
         write(.trace, category, message())
+        #endif
     }
 
     /// 生命周期与状态转移。出事后靠它还原 app 当时在做什么。
@@ -314,9 +316,11 @@ final class LogStore: @unchecked Sendable {
         do {
             try handle.seekToEnd()
             try handle.write(contentsOf: payload)
-            // 立即落盘。进程随时可能被 SIGKILL，而崩溃前最后几行恰恰最有价值；
-            // 本应用日志量在每天几百行量级，fsync 的代价可以忽略。
-            try handle.synchronize()
+            // fsync only problems: those are the lines worth having if the process is killed next.
+            // Routine lines still reach the file; the OS flushes them shortly after.
+            if line.contains(" WARN ") || line.contains(" ERROR ") {
+                try handle.synchronize()
+            }
         } catch {
             // 日志系统自身的失败不能再走日志，否则可能递归
         }

@@ -114,12 +114,16 @@ nonisolated enum LogFormatting {
 
     /// 毫秒精度的 ISO 8601（UTC）。用户跨时区贴日志时以 UTC 为准，省掉时区歧义。
     static func iso8601(_ date: Date) -> String {
+        iso8601Formatter.string(from: date)
+    }
+
+    private static let iso8601Formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.string(from: date)
-    }
+        return formatter
+    }()
 }
 
 // MARK: - RepeatCollapser

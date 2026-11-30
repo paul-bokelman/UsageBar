@@ -55,44 +55,6 @@ extension AuthSettingsView {
                     }
                 }
 
-                // Session Key 显示
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "key.fill")
-                            .foregroundColor(.red)
-                            .font(.subheadline)
-                        Text(L.SettingsAuth.sessionKeyLabel)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                    }
-
-                    HStack {
-                        if isShowingPassword {
-                            Text(account.sessionKey)
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        } else {
-                            Text(String(repeating: "•", count: min(account.sessionKey.count, 30)))
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button(action: {
-                            isShowingPassword.toggle()
-                        }) {
-                            Image(systemName: isShowingPassword ? "eye.slash.fill" : "eye.fill")
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .focusable(false)
-                        .help(isShowingPassword ? L.SettingsAuth.hidePassword : L.SettingsAuth.showPassword)
-                    }
-                }
-
                 // Organization ID 显示
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {

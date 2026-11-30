@@ -72,7 +72,7 @@ extension UsageData.LimitData {
         }
 
         var calendar = Calendar.current
-        calendar.locale = UserSettings.shared.appLocale
+        calendar.locale = AppLocale.current
         let timeString = TimeFormatHelper.formatTimeOnly(resetsAt)
 
         if calendar.isDateInToday(resetsAt) {
@@ -130,42 +130,6 @@ extension UsageData.LimitData {
         return L.UsageData.compactRemainingDays(days, hours)
     }
 
-    /// 格式化的重置时间（用于5小时限制）
-    /// - 示例: "Today 15:07" / "Today 3:07 PM", "Tomorrow 09:30" / "Tomorrow 9:30 AM"
-    var formattedCompactResetTime: String {
-        guard let resetsAt = resetsAt else {
-            return "-"
-        }
-
-        let calendar = Calendar.current
-
-        // 判断是今天还是明天
-        let prefix: String
-        if calendar.isDateInToday(resetsAt) {
-            prefix = L.UsageData.today
-        } else if calendar.isDateInTomorrow(resetsAt) {
-            prefix = L.UsageData.tomorrow
-        } else {
-            // 其他日期显示月日
-            let formatter = DateFormatter()
-            formatter.locale = UserSettings.shared.appLocale
-            formatter.timeZone = TimeZone.current
-            // 根据语言使用不同的日期格式
-            let langCode = UserSettings.shared.appLocale.identifier
-            if langCode.hasPrefix("zh") || langCode.hasPrefix("ja") {
-                formatter.dateFormat = "M月d日"  // 中文/日语：12月25日
-            } else if langCode.hasPrefix("ko") {
-                formatter.dateFormat = "M월d일"  // 韩语：12월25일
-            } else {
-                formatter.dateFormat = "MMM d"   // 英文：Dec 25
-            }
-            prefix = formatter.string(from: resetsAt)
-        }
-
-        let timeString = TimeFormatHelper.formatTimeOnly(resetsAt)
-
-        return "\(prefix) \(timeString)"
-    }
 
     /// 格式化的重置日期（用于7天限制，精确到小时）
     /// - 示例: "Dec 16 15:00" / "Dec 16 3 PM" (英文), "12月16日 15时" (中文)
@@ -222,45 +186,13 @@ extension UsageData.LimitData {
 // MARK: - UsageData formatting (backward-compat shims)
 
 extension UsageData {
-    /// 格式化的剩余时间字符串
-    /// - Note: 向后兼容属性
-    var formattedResetsIn: String {
-        return primaryLimit?.formattedResetsInHours ?? L.UsageData.notStartedReset
-    }
 
-    /// 格式化的重置时间字符串
-    /// - Note: 向后兼容属性
-    var formattedResetTime: String {
-        return primaryLimit?.formattedResetTimeShort ?? L.UsageData.unknown
-    }
 
-    /// 根据使用百分比返回对应的状态颜色
-    /// - Note: 向后兼容属性
-    var statusColor: String {
-        let percentage = self.percentage
-        if percentage < 50 {
-            return "green"
-        } else if percentage < 70 {
-            return "yellow"
-        } else if percentage < 90 {
-            return "orange"
-        } else {
-            return "red"
-        }
-    }
 }
 
 // MARK: - ExtraUsageData formatting
 
 extension ExtraUsageData {
-    /// 格式化的使用金额/总额度字符串（默认模式）
-    /// - Returns: 如 "$12.50 / $50.00"
-    var formattedUsageAmount: String {
-        guard enabled, let used = used, let limit = limit else {
-            return L.ExtraUsage.notEnabled
-        }
-        return L.ExtraUsage.usageAmount(used, limit, symbol: currencySymbol)
-    }
 
     /// 格式化的剩余金额字符串（剩余模式）
     /// - Returns: 如 "还可使用 $37"

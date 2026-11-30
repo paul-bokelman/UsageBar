@@ -438,7 +438,7 @@ struct UnifiedLimitRow: View {
         }
 
         var calendar = Calendar.current
-        calendar.locale = UserSettings.shared.appLocale
+        calendar.locale = AppLocale.current
         let timeString = TimeFormatHelper.formatTimeOnly(resetsAt)
 
         if calendar.isDateInToday(resetsAt) {

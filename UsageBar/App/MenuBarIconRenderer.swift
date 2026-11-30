@@ -74,14 +74,12 @@ class MenuBarIconRenderer {
     /// - Parameters:
     ///   - usageData: Claude 用量数据
     ///   - codexUsageData: Codex 用量数据（nil 表示无 Codex 账号）
-    ///   - hasUpdate: 是否有可用更新
     ///   - button: 状态栏按钮（用于获取外观模式）
     /// - Returns: 生成的图标图像
     func createIcon(
         usageData: UsageData?,
         codexUsageData: CodexUsageData? = nil,
         geminiUsageData: GeminiUsageData? = nil,
-        hasUpdate: Bool,
         button: NSStatusBarButton?
     ) -> NSImage {
         // 确定单色/彩色模式
@@ -94,10 +92,8 @@ class MenuBarIconRenderer {
             isMonochrome = settings.iconStyleMode == .monochrome
         }
 
-        var icon: NSImage
-
-        if codexUsageData != nil || geminiUsageData != nil {
-            // Any non-Claude provider present: one group per provider, in display order
+        if usageData != nil || codexUsageData != nil || geminiUsageData != nil {
+            // One group per provider with data, in display order
             let allTypes = settings.getActiveDisplayTypes(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, forMenuBar: true)
             var groups: [(provider: ProviderType, icons: [NSImage])] = []
             if let data = usageData {
@@ -113,46 +109,18 @@ class MenuBarIconRenderer {
                 let geminiTypes = allTypes.filter { $0.provider == .gemini }
                 groups.append((.gemini, buildGeminiIcons(gemini: gemini, types: geminiTypes, isMonochrome: isMonochrome, button: button)))
             }
-            icon = createProviderGroupsIcon(groups: groups, isMonochrome: isMonochrome)
-        } else {
-            // Claude-only 路径（原有逻辑）
-            guard let data = usageData else {
-                let size = NSSize(width: metricIconSize, height: metricIconSize)
-                let defaultIcon: NSImage
-                if settings.iconDisplayMode == .none {
-                    defaultIcon = createMenuBarDividerIcon(isMonochrome: isMonochrome)
-                } else {
-                    // 无数据占位：始终是 0% 空壳，不参与已用/余量翻转
-                    // （翻转会让「拿不到数据」显示成「100 可用」，比空壳更误导）
-                    defaultIcon = isMonochrome ?
-                        createCircleTemplateImage(state: displayState(usedPercentage: 0, isPlaceholder: true), size: size, button: button, removeBackground: true) :
-                        createCircleImage(state: displayState(usedPercentage: 0, isPlaceholder: true), size: size, button: button, removeBackground: true)
-                }
-                if hasUpdate { return addBadgeToImage(defaultIcon) }
-                return defaultIcon
-            }
-
-            let activeTypes = settings.getActiveDisplayTypes(usageData: data, forMenuBar: true)
-
-            switch settings.iconDisplayMode {
-            case .percentageOnly:
-                icon = createCombinedPercentageIcon(data: data, types: activeTypes, isMonochrome: isMonochrome, button: button)
-            case .iconOnly:
-                let iconName = isMonochrome ? "AppIconReverse" : "AppIcon"
-                if let iconCopy = ImageHelper.createSquareIcon(named: iconName, size: providerBrandIconSize, isTemplate: isMonochrome) {
-                    icon = iconCopy
-                } else {
-                    icon = createSimpleCircleIcon()
-                }
-            case .both:
-                icon = createCombinedIconWithAppIcon(data: data, types: activeTypes, isMonochrome: isMonochrome, button: button)
-            case .none:
-                icon = createMenuBarDividerIcon(isMonochrome: isMonochrome)
-            }
+            return createProviderGroupsIcon(groups: groups, isMonochrome: isMonochrome)
         }
 
-        if hasUpdate { icon = addBadgeToImage(icon) }
-        return icon
+        // No data yet: an empty 0% ring (never flipped to "100 left", which would misread as available)
+        if settings.iconDisplayMode == .none {
+            return createMenuBarDividerIcon(isMonochrome: isMonochrome)
+        }
+        let size = NSSize(width: metricIconSize, height: metricIconSize)
+        let placeholder = displayState(usedPercentage: 0, isPlaceholder: true)
+        return isMonochrome
+            ? createCircleTemplateImage(state: placeholder, size: size, button: button, removeBackground: true)
+            : createCircleImage(state: placeholder, size: size, button: button, removeBackground: true)
     }
 
     // MARK: - Multi-Provider Icon Creation
@@ -281,61 +249,6 @@ class MenuBarIconRenderer {
         }
     }
 
-    /// 创建仅百分比的组合图标
-    private func createCombinedPercentageIcon(
-        data: UsageData,
-        types: [LimitType],
-        isMonochrome: Bool,
-        button: NSStatusBarButton?
-    ) -> NSImage {
-        guard !types.isEmpty else {
-            return createSimpleCircleIcon()
-        }
-
-        // 为每个类型创建图标
-        let icons = types.compactMap { type in
-            createIconForType(type, data: data, isMonochrome: isMonochrome, button: button)
-        }
-
-        // 组合图标
-        if icons.isEmpty {
-            return createSimpleCircleIcon()
-        } else if icons.count == 1 {
-            return icons[0]
-        } else {
-            let combined = combineIcons(icons, spacing: 3.0, height: 18)
-            combined.isTemplate = isMonochrome
-            return combined
-        }
-    }
-
-    /// 创建 App 图标 + 百分比的组合图标
-    private func createCombinedIconWithAppIcon(
-        data: UsageData,
-        types: [LimitType],
-        isMonochrome: Bool,
-        button: NSStatusBarButton?
-    ) -> NSImage {
-        // 获取 App 图标（单色模式使用反转图标）
-        let iconName = isMonochrome ? "AppIconReverse" : "AppIcon"
-        guard let appIconCopy = ImageHelper.createSquareIcon(named: iconName, size: providerBrandIconSize, isTemplate: isMonochrome) else {
-            return createCombinedPercentageIcon(data: data, types: types, isMonochrome: isMonochrome, button: button)
-        }
-
-        // 创建百分比图标
-        let percentageIcons = types.compactMap { type in
-            createIconForType(type, data: data, isMonochrome: isMonochrome, button: button)
-        }
-
-        // 组合 App 图标 + 百分比图标
-        var allIcons = [appIconCopy]
-        allIcons.append(contentsOf: percentageIcons)
-
-        let combined = combineIcons(allIcons, spacing: 3.0, height: metricIconSize)
-        combined.isTemplate = isMonochrome
-        return combined
-    }
-    
     // MARK: - Icon Drawing - Colored Mode (彩色模式)
 
     private func createCircleImage(state: UsageDisplayMode.State, size: NSSize, useSevenDayColor: Bool = false, colorOverride: NSColor? = nil, useDashedStyle: Bool = false, button: NSStatusBarButton?, removeBackground: Bool = false) -> NSImage {
@@ -519,32 +432,6 @@ class MenuBarIconRenderer {
         image.unlockFocus()
         image.isTemplate = true
         return image
-    }
-
-    /// 在图标上添加徽章（小红点）
-    private func addBadgeToImage(_ baseImage: NSImage) -> NSImage {
-        let size = baseImage.size
-        let expandedSize = NSSize(width: size.width + 2.5, height: size.height + 2.5)
-        let badgedImage = NSImage(size: expandedSize)
-
-        badgedImage.lockFocus()
-        baseImage.draw(in: NSRect(origin: .zero, size: size))
-
-        let badgeRadius: CGFloat = 2.0
-        let badgeDiameter = badgeRadius * 2
-        let badgeX = expandedSize.width - badgeDiameter - 1.5
-        let badgeY = expandedSize.height - badgeDiameter - 1.5
-        let badgeRect = NSRect(x: badgeX, y: badgeY, width: badgeDiameter, height: badgeDiameter)
-
-        NSGraphicsContext.saveGraphicsState()
-        NSColor.systemRed.setFill()
-        NSBezierPath(ovalIn: badgeRect).fill()
-        NSGraphicsContext.restoreGraphicsState()
-
-        badgedImage.unlockFocus()
-        badgedImage.isTemplate = baseImage.isTemplate
-
-        return badgedImage
     }
 
     // MARK: - Icon Combination Methods (v2.0)

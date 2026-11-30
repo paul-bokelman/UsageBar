@@ -332,65 +332,6 @@ enum GraphDisplayType: String, CaseIterable, Codable {
     }
 }
 
-/// 应用语言选项
-enum AppLanguage: String, CaseIterable, Codable {
-    /// 英语
-    case english = "en"
-    /// 日语
-    case japanese = "ja"
-    /// 简体中文
-    case chinese = "zh-Hans"
-    /// 繁体中文
-    case chineseTraditional = "zh-Hant"
-    /// 韩语
-    case korean = "ko"
-    /// 法语
-    case french = "fr"
-    /// German
-    case german = "de"
-
-    var localizedName: String {
-        switch self {
-        case .english:
-            return L.Language.english
-        case .japanese:
-            return L.Language.japanese
-        case .chinese:
-            return L.Language.chinese
-        case .chineseTraditional:
-            return L.Language.chineseTraditional
-        case .korean:
-            return L.Language.korean
-        case .french:
-            return L.Language.french
-        case .german:
-            return L.Language.german
-        }
-    }
-}
-
-extension AppLanguage {
-    /// 将应用语言转换为对应的 Locale
-    var locale: Locale {
-        switch self {
-        case .english:
-            return Locale(identifier: "en_US")
-        case .japanese:
-            return Locale(identifier: "ja_JP")
-        case .chinese:
-            return Locale(identifier: "zh_CN")
-        case .chineseTraditional:
-            return Locale(identifier: "zh_TW")
-        case .korean:
-            return Locale(identifier: "ko_KR")
-        case .french:
-            return Locale(identifier: "fr_FR")
-        case .german:
-            return Locale(identifier: "de_DE")
-        }
-    }
-}
-
 // MARK: - User Settings
 
 /// 用户设置管理类
@@ -430,14 +371,6 @@ class UserSettings: ObservableObject {
         set { accountStore.sessionKey = newValue }
     }
 
-    var organizationId: String {
-        get { accountStore.organizationId }
-        set { accountStore.organizationId = newValue }
-    }
-
-    /// Claude 账户列表的语义别名（等同于 accounts，用于 provider-aware 代码中保持对称）
-    var claudeAccounts: [Account] { accountStore.claudeAccounts }
-
     // MARK: - Codex 账户支持
 
     var codexAccounts: [Account] { accountStore.codexAccounts }
@@ -456,16 +389,6 @@ class UserSettings: ObservableObject {
     /// Providers that are configured, in display order (Claude, Codex, Gemini).
     /// Drives the popover columns and the menu bar icon groups.
     var activeProviders: [ProviderType] {
-        #if DEBUG
-        if debugModeEnabled {
-            if displayMode == .custom {
-                return ProviderType.allCases.filter { provider in
-                    customDisplayTypes.contains { $0.provider == provider }
-                }
-            }
-            return ProviderType.allCases
-        }
-        #endif
         return ProviderType.allCases.filter { hasAccounts(for: $0) }
     }
 
@@ -524,14 +447,6 @@ class UserSettings: ObservableObject {
         }
     }
     
-    /// 应用界面语言
-    @Published var language: AppLanguage {
-        didSet {
-            defaults.set(language.rawValue, forKey: "language")
-            NotificationCenter.default.post(name: .languageChanged, object: nil)
-        }
-    }
-
     /// 外观模式的持久化、应用到 NSApp、系统主题监听都在 AppearanceManager 里，这里只做门面转发。
     /// 计算属性也能形成 ReferenceWritableKeyPath，$settings.appearance 双向绑定不受影响。
     let appearanceManager = AppearanceManager()
@@ -615,39 +530,6 @@ class UserSettings: ObservableObject {
         displayMode == .custom && !customDisplayMenuBarOnly
     }
 
-    /// 是否为首次启动标记
-    @Published var isFirstLaunch: Bool {
-        didSet {
-            defaults.set(isFirstLaunch, forKey: "isFirstLaunch")
-        }
-    }
-    
-    /// 是否启用用量通知
-    @Published var notificationsEnabled: Bool {
-        didSet {
-            defaults.set(notificationsEnabled, forKey: "notificationsEnabled")
-        }
-    }
-
-    /// 各类用量提醒的阈值（5 小时 / 周限额 / 额外用量），Claude 与 Codex 共用
-    @Published var notificationThresholds: NotificationThresholdConfig {
-        didSet {
-            guard notificationThresholds != oldValue else { return }
-            if let data = try? JSONEncoder().encode(notificationThresholds) {
-                defaults.set(data, forKey: "notificationThresholds")
-            }
-            NotificationManager.shared.applyThresholdChange(notificationThresholds)
-        }
-    }
-
-    /// 是否显示 Codex 重置预告（Beta，第三方数据源 codex-reset.com）。默认开启；
-    /// 状态驱动——只有登录 Codex 后此开关才在设置页可见，关闭后不再发起任何第三方请求。
-    @Published var showCodexResetAnnouncement: Bool {
-        didSet {
-            defaults.set(showCodexResetAnnouncement, forKey: "showCodexResetAnnouncement")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
 
     /// 开机启动的注册/注销/状态同步都在 LaunchAtLoginManager 里，这里只做门面转发。
     /// isEnabled 直接派生自 SMAppService.mainApp.status（唯一事实来源），
@@ -661,289 +543,6 @@ class UserSettings: ObservableObject {
 
     /// 开机启动状态（用于UI显示）
     var launchAtLoginStatus: SMAppService.Status { launchAtLoginManager.status }
-
-    // MARK: - Debug Mode (仅Debug编译时可用)
-
-    #if DEBUG
-    /// 是否启用调试模式（模拟不同数据场景）
-    @Published var debugModeEnabled: Bool {
-        didSet {
-            defaults.set(debugModeEnabled, forKey: "debugModeEnabled")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试场景类型
-    @Published var debugScenario: DebugScenario {
-        didSet {
-            defaults.set(debugScenario.rawValue, forKey: "debugScenario")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的5小时限制百分比（0-100）
-    @Published var debugFiveHourPercentage: Double {
-        didSet {
-            defaults.set(debugFiveHourPercentage, forKey: "debugFiveHourPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的7天限制百分比（0-100）
-    @Published var debugSevenDayPercentage: Double {
-        didSet {
-            defaults.set(debugSevenDayPercentage, forKey: "debugSevenDayPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的 Opus 限制百分比（0-100）
-    @Published var debugOpusPercentage: Double {
-        didSet {
-            defaults.set(debugOpusPercentage, forKey: "debugOpusPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的 Sonnet 限制百分比（0-100）
-    @Published var debugSonnetPercentage: Double {
-        didSet {
-            defaults.set(debugSonnetPercentage, forKey: "debugSonnetPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的 Codex 5小时窗口百分比（0-100）
-    @Published var debugCodexPrimaryPercentage: Double {
-        didSet {
-            defaults.set(debugCodexPrimaryPercentage, forKey: "debugCodexPrimaryPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的 Codex 7天窗口百分比（0-100）
-    @Published var debugCodexSecondaryPercentage: Double {
-        didSet {
-            defaults.set(debugCodexSecondaryPercentage, forKey: "debugCodexSecondaryPercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试用的 Codex Extra Usage 档位（0-100）。不是百分比——Codex credits 没有限额，
-    /// 这个值经 `debugCodexCredits(forLevel:)` 映射成模拟余额点数。
-    /// UserDefaults key 沿用旧名，避免换键后大家的调试档位被重置
-    @Published var debugCodexExtraCreditsLevel: Double {
-        didSet {
-            defaults.set(debugCodexExtraCreditsLevel, forKey: "debugCodexExtraUsagePercentage")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 调试档位 → 模拟余额点数。
-    ///
-    /// 分段线性，三个分界刻意落在四种显示形态的边界上——个位数、三位精确值、
-    /// 带小数的 k 缩写、整数 k 缩写各占滑块四分之一，拖一遍就能把菜单栏徽章的
-    /// 每种排版都验过去。线性铺到 25000 的话，前 100 点会挤在滑块最左边 0.4% 里
-    static func debugCodexCredits(forLevel level: Double) -> Int {
-        let t = min(100, max(0, level))
-        let credits: Double
-        switch t {
-        case ..<25:  credits = t / 25 * 100                     // 0 → 100
-        case ..<50:  credits = 100 + (t - 25) / 25 * 900        // 100 → 1000
-        case ..<75:  credits = 1000 + (t - 50) / 25 * 9000      // 1000 → 10000
-        default:     credits = 10000 + (t - 75) / 25 * 15000    // 10000 → 25000
-        }
-        // 真实接口给的点数是整数，模拟数据也取整，省得 Decimal(Double) 带出浮点噪声
-        return Int(credits.rounded())
-    }
-
-    /// 调试用的 Extra Usage 是否启用
-    @Published var debugExtraUsageEnabled: Bool {
-        didSet {
-            defaults.set(debugExtraUsageEnabled, forKey: "debugExtraUsageEnabled")
-        }
-    }
-
-    /// 调试用的 Extra Usage 已使用金额（美分），与真实 API used_credits 单位一致
-    @Published var debugExtraUsageUsed: Double {
-        didSet {
-            defaults.set(debugExtraUsageUsed, forKey: "debugExtraUsageUsed")
-        }
-    }
-
-    /// 调试用的 Extra Usage 总限额（美分），与真实 API monthly_limit 单位一致，只能为整数
-    @Published var debugExtraUsageLimit: Int {
-        didSet {
-            defaults.set(debugExtraUsageLimit, forKey: "debugExtraUsageLimit")
-        }
-    }
-
-    /// 调试用的 Extra Usage 百分比（0-100），会同步更新 used 值
-    @Published var debugExtraUsagePercentage: Double {
-        didSet {
-            defaults.set(debugExtraUsagePercentage, forKey: "debugExtraUsagePercentage")
-            // 同步更新 used 值（美分）
-            debugExtraUsageUsed = Double(debugExtraUsageLimit) * (debugExtraUsagePercentage / 100.0)
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 是否模拟有可用更新（调试用）
-    @Published var simulateUpdateAvailable: Bool {
-        didSet {
-            defaults.set(simulateUpdateAvailable, forKey: "simulateUpdateAvailable")
-            // 发送通知让 MenuBarManager 重新检查更新状态
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 是否在菜单栏单独显示所有形状图标（调试用，方便截图）
-    @Published var debugShowAllShapesIndividually: Bool {
-        didSet {
-            defaults.set(debugShowAllShapesIndividually, forKey: "debugShowAllShapesIndividually")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 是否保持详情窗口始终打开（调试用，方便录制动画）
-    @Published var debugKeepDetailWindowOpen: Bool {
-        didSet {
-            defaults.set(debugKeepDetailWindowOpen, forKey: "debugKeepDetailWindowOpen")
-        }
-    }
-
-    /// 调试用：Codex 重置预告场景注入（见 DebugCodexAnnouncementScenario）。
-    /// 真实预告很罕见（历史上约 10/53 次事件才带预告，窗口通常只有几十分钟到几小时），
-    /// 没有这个开关几乎无法验收该 UI。
-    @Published var debugCodexAnnouncementScenario: DebugCodexAnnouncementScenario {
-        didSet {
-            defaults.set(debugCodexAnnouncementScenario.rawValue, forKey: "debugCodexAnnouncementScenario")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    // 以下为各调试子功能的实际生效值：总开关 debugModeEnabled 关闭时一律不生效。
-    // 子开关自身的取值照常保存，重新打开总开关即恢复原来的组合，不用逐个重调
-
-    /// 模拟有可用更新是否生效
-    var effectiveSimulateUpdateAvailable: Bool {
-        debugModeEnabled && simulateUpdateAvailable
-    }
-
-    /// 形状图标可单独显示是否生效
-    var effectiveDebugShowAllShapesIndividually: Bool {
-        debugModeEnabled && debugShowAllShapesIndividually
-    }
-
-    /// 保持详情窗口始终打开是否生效
-    var effectiveDebugKeepDetailWindowOpen: Bool {
-        debugModeEnabled && debugKeepDetailWindowOpen
-    }
-
-    /// Codex 重置预告的调试注入场景
-    enum DebugCodexAnnouncementScenario: String, CaseIterable {
-        /// 不显示预告，也不发真实请求
-        case off = "off"
-        /// "around 2 PM" 型：target_kind == "center"
-        case center = "center"
-        /// "within an hour" 型：target_kind == "deadline"
-        case deadline = "deadline"
-        /// 只有起止窗口、无明确目标点（对应 target_kind 缺失）
-        case range = "range"
-        /// 承诺了重置但没给时间（站点 83% 档，window 为 null）
-        case noTime = "no_time"
-        /// 已过声明时间、站点尚未确认（重置晚到）
-        case overdue = "overdue"
-        /// 已过期的预告，用于验证徽章是否正确自动隐藏
-        case expired = "expired"
-
-        var displayName: String {
-            switch self {
-            case .off: return "关闭（不显示预告）"
-            case .center: return "预告：约 X 后（center）"
-            case .deadline: return "预告：X 内（deadline）"
-            case .range: return "预告：仅窗口（range）"
-            case .noTime: return "预告：未给时间"
-            case .overdue: return "预告：已过声明时间、未确认"
-            case .expired: return "预告：已过期（验证自动隐藏）"
-            }
-        }
-
-        /// 构造对应场景的虚构预告；`.off` 返回 nil（即不显示预告）
-        func mockAnnouncement(now: Date = Date()) -> CodexResetAnnouncement? {
-            switch self {
-            case .off:
-                return nil
-            case .center:
-                let target = now.addingTimeInterval(3600 * 2.2)
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] Reset will land around 2pm PT.",
-                    window: .init(label: "around 2 PM PT (debug)", end: target.addingTimeInterval(3600), target: target, kind: .center),
-                    postedAt: now.addingTimeInterval(-600)
-                )
-            case .deadline:
-                let end = now.addingTimeInterval(1800)
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] Full reset within 30 minutes.",
-                    window: .init(label: "within 30 minutes (debug)", end: end, target: end, kind: .deadline),
-                    postedAt: now.addingTimeInterval(-600)
-                )
-            case .range:
-                let end = now.addingTimeInterval(3600 * 5)
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] Another reset coming later today.",
-                    window: .init(label: "later today (debug)", end: end, target: end, kind: .range),
-                    postedAt: now.addingTimeInterval(-600)
-                )
-            case .noTime:
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] And of course, a reset is also coming.",
-                    window: nil,
-                    postedAt: now.addingTimeInterval(-600)
-                )
-            case .overdue:
-                let end = now.addingTimeInterval(-1800)
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] Lands around 6pm PST today.",
-                    window: .init(label: "within an hour (debug, overdue)", end: end, target: end, kind: .deadline),
-                    postedAt: now.addingTimeInterval(-3600 * 3)
-                )
-            case .expired:
-                // 发帖超过 maxAge 且窗口已结束，两个条件都过期才会隐藏
-                let end = now.addingTimeInterval(-60)
-                return CodexResetAnnouncement(
-                    summary: "[调试注入] 已过期，验证徽章是否正确隐藏。",
-                    window: .init(label: "within an hour (debug, expired)", end: end, target: end, kind: .deadline),
-                    postedAt: now.addingTimeInterval(-CodexResetAnnouncement.maxAge - 3600)
-                )
-            }
-        }
-    }
-
-    /// 调试场景枚举
-    enum DebugScenario: String, CaseIterable {
-        case realData = "real"              // 真实API数据
-        case fiveHourOnly = "five_hour"     // 仅5小时限制
-        case sevenDayOnly = "seven_day"     // 仅7天限制
-        case both = "both"                  // 同时有两种限制
-        case allFive = "all_five"           // 全部5种限制（v2.0测试）
-
-        var displayName: String {
-            switch self {
-            case .realData:
-                return "真实数据"
-            case .fiveHourOnly:
-                return "仅5小时限制"
-            case .sevenDayOnly:
-                return "仅7天限制"
-            case .both:
-                return "双限制"
-            case .allFive:
-                return "全部5种限制"
-            }
-        }
-    }
-    #endif
 
     // MARK: - 智能模式内部状态（不持久化，委托给 SmartRefreshPolicy 纯逻辑状态机）
 
@@ -969,29 +568,6 @@ class UserSettings: ObservableObject {
     }
 
     // MARK: - Initialization
-    
-    /// 检测系统语言并映射到应用支持的语言
-    /// - Returns: 与系统语言最匹配的 AppLanguage
-    private static func detectSystemLanguage() -> AppLanguage {
-        let systemLanguage = Locale.preferredLanguages.first ?? "en"
-
-        // 根据系统语言前缀匹配应用支持的语言
-        if systemLanguage.hasPrefix("zh-Hans") {
-            return .chinese
-        } else if systemLanguage.hasPrefix("zh-Hant") || systemLanguage.hasPrefix("zh-HK") || systemLanguage.hasPrefix("zh-TW") {
-            return .chineseTraditional
-        } else if systemLanguage.hasPrefix("ja") {
-            return .japanese
-        } else if systemLanguage.hasPrefix("ko") {
-            return .korean
-        } else if systemLanguage.hasPrefix("fr") {
-            return .french
-        } else if systemLanguage.hasPrefix("de") {
-            return .german
-        } else {
-            return .english  // 默认英语
-        }
-    }
     
     /// 私有初始化方法（单例模式）
     /// 从 Keychain 加载敏感信息，从 UserDefaults 加载其他设置
@@ -1030,14 +606,6 @@ class UserSettings: ObservableObject {
         let savedRefreshInterval = defaults.integer(forKey: "refreshInterval")
         self.refreshInterval = savedRefreshInterval > 0 ? savedRefreshInterval : 180 // 默认3分钟
         
-        if let langString = defaults.string(forKey: "language"),
-           let lang = AppLanguage(rawValue: langString) {
-            self.language = lang
-        } else {
-            // 首次启动时使用系统语言
-            self.language = Self.detectSystemLanguage()
-        }
-
         // 外观模式的加载已搬进 AppearanceManager.init()
 
         // 加载时间格式偏好，默认跟随系统
@@ -1080,55 +648,8 @@ class UserSettings: ObservableObject {
         // 加载"自定义显示仅应用于菜单栏"开关，默认关闭（保持向后兼容）
         self.customDisplayMenuBarOnly = defaults.bool(forKey: "customDisplayMenuBarOnly")
 
-        // 检查是否首次启动（如果没有保存过认证信息，就是首次启动）
-        if !defaults.bool(forKey: "hasLaunched") {
-            self.isFirstLaunch = true
-            defaults.set(true, forKey: "hasLaunched")
-        } else {
-            self.isFirstLaunch = false
-        }
-        
-        // 加载通知设置，默认开启
-        self.notificationsEnabled = defaults.object(forKey: "notificationsEnabled") as? Bool ?? true
-
-        // 加载提醒阈值，缺失或解码失败时用默认值（见 NotificationThresholdConfig.default）
-        if let data = defaults.data(forKey: "notificationThresholds"),
-           let saved = try? JSONDecoder().decode(NotificationThresholdConfig.self, from: data) {
-            self.notificationThresholds = saved.sanitized
-        } else {
-            self.notificationThresholds = .default
-        }
-
-        // 加载 Codex 重置预告开关（Beta），默认开启
-        self.showCodexResetAnnouncement = defaults.object(forKey: "showCodexResetAnnouncement") as? Bool ?? true
 
         // 开机启动状态的加载已搬进 LaunchAtLoginManager.init()
-
-        // MARK: - 初始化调试模式设置
-
-        #if DEBUG
-        self.debugModeEnabled = defaults.bool(forKey: "debugModeEnabled")
-        self.debugScenario = DebugScenario(
-            rawValue: defaults.string(forKey: "debugScenario") ?? "real"
-        ) ?? .realData
-        self.debugFiveHourPercentage = defaults.object(forKey: "debugFiveHourPercentage") as? Double ?? 55.0
-        self.debugSevenDayPercentage = defaults.object(forKey: "debugSevenDayPercentage") as? Double ?? 66.0
-        self.debugOpusPercentage = defaults.object(forKey: "debugOpusPercentage") as? Double ?? 77.0
-        self.debugSonnetPercentage = defaults.object(forKey: "debugSonnetPercentage") as? Double ?? 88.0
-        self.debugCodexPrimaryPercentage = defaults.object(forKey: "debugCodexPrimaryPercentage") as? Double ?? 42.0
-        self.debugCodexSecondaryPercentage = defaults.object(forKey: "debugCodexSecondaryPercentage") as? Double ?? 58.0
-        self.debugCodexExtraCreditsLevel = defaults.object(forKey: "debugCodexExtraUsagePercentage") as? Double ?? 35.0
-        self.debugExtraUsageEnabled = defaults.object(forKey: "debugExtraUsageEnabled") as? Bool ?? true
-        self.debugExtraUsageUsed = defaults.object(forKey: "debugExtraUsageUsed") as? Double ?? 3050.0
-        self.debugExtraUsageLimit = defaults.object(forKey: "debugExtraUsageLimit") as? Int ?? 5000
-        self.debugExtraUsagePercentage = defaults.object(forKey: "debugExtraUsagePercentage") as? Double ?? 61.0
-        self.simulateUpdateAvailable = defaults.bool(forKey: "simulateUpdateAvailable")
-        self.debugShowAllShapesIndividually = defaults.bool(forKey: "debugShowAllShapesIndividually")
-        self.debugKeepDetailWindowOpen = defaults.bool(forKey: "debugKeepDetailWindowOpen")
-        self.debugCodexAnnouncementScenario = DebugCodexAnnouncementScenario(
-            rawValue: defaults.string(forKey: "debugCodexAnnouncementScenario") ?? "off"
-        ) ?? .off
-        #endif
 
         // 账户加载/迁移、开机启动注册状态、外观应用与系统主题监听都已分别搬进
         // AccountStore / LaunchAtLoginManager / AppearanceManager 各自的 init()；
@@ -1147,18 +668,9 @@ class UserSettings: ObservableObject {
     
     // MARK: - Computed Properties
 
-    /// 当前应用使用的 Locale（基于用户选择的语言）
-    var appLocale: Locale {
-        return language.locale
-    }
-
-    /// 检查认证信息是否已配置
-    /// OAuth 账户仅凭 refresh_token（sk-ant-ort01- 前缀）即可认为有效；
-    /// session-cookie 账户仍需 organizationId + sessionKey 双非空。
+    /// Whether a Claude account is configured (Claude is OAuth-only: the credential is a refresh token)
     var hasValidCredentials: Bool {
-        guard !sessionKey.isEmpty else { return false }
-        if sessionKey.hasPrefix("sk-ant-ort01-") { return true }
-        return !organizationId.isEmpty
+        ClaudeAPIService.isOAuthRefreshToken(sessionKey)
     }
 
     /// 检查任一 Provider 的认证信息是否已配置
@@ -1166,25 +678,6 @@ class UserSettings: ObservableObject {
         return hasValidCredentials || hasValidCodexCredentials || hasValidGeminiCredentials
     }
 
-    /// 验证 Organization ID 格式
-    /// - Parameter id: 要验证的 Organization ID
-    /// - Returns: 如果格式有效（UUID 格式）返回 true
-    func isValidOrganizationId(_ id: String) -> Bool {
-        // Organization ID 应该是 UUID 格式
-        let uuidRegex = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-        let predicate = NSPredicate(format: "SELF MATCHES %@", uuidRegex)
-        return predicate.evaluate(with: id)
-    }
-
-    /// 验证 Session Key 格式
-    /// - Parameter key: 要验证的 Session Key
-    /// - Returns: 如果格式有效返回 true
-    func isValidSessionKey(_ key: String) -> Bool {
-        // Session Key 应该是非空的，并且有合理的长度
-        // 典型的 session key 长度在 20-200 字符之间
-        return !key.isEmpty && key.count >= 20 && key.count <= 500
-    }
-    
     /// 获取当前生效的刷新间隔（秒）
     /// - Returns: 智能模式返回当前监控模式的间隔，固定模式返回用户设置的间隔
     var effectiveRefreshInterval: Int {
@@ -1207,17 +700,13 @@ class UserSettings: ObservableObject {
         menuBarIconSize = .medium
         refreshMode = .smart
         refreshInterval = 180  // 固定模式默认3分钟
-        language = Self.detectSystemLanguage()
         timeFormatPreference = .system
         displayMode = .smart
         showRemainingMode = false
         customDisplayTypes = Self.defaultCustomDisplayTypes
         customDisplayMenuBarOnly = false
-        notificationsEnabled = true
-        notificationThresholds = .default
         graphDisplayType = .ring
         paceGraphWeekdaysOnly = false
-        showCodexResetAnnouncement = true
 
         // 重置智能模式状态
         lastUtilization = nil
@@ -1225,21 +714,6 @@ class UserSettings: ObservableObject {
         currentMonitoringMode = .active
     }
     
-    /// 清除所有认证信息
-    /// 从 Keychain 中删除 Organization ID 和 Session Key
-    func clearCredentials() {
-        keychain.deleteCredentials()
-        organizationId = ""
-        sessionKey = ""
-        AppLog.event(.settings, "Cleared all stored credentials")
-    }
-    
-    /// 更新智能监控模式
-    /// 根据用量百分比变化智能调整刷新频率
-    /// - Parameter currentUtilization: 当前用量百分比
-    func updateSmartMonitoringMode(currentUtilization: Double) {
-        updateSmartMonitoringMode(providerUtilizations: [.claude: currentUtilization])
-    }
 
     /// 更新智能监控模式
     /// 任一 Provider 用量变化会切回活跃模式；全部无变化才累计静默次数。
@@ -1272,11 +746,6 @@ class UserSettings: ObservableObject {
         AppLog.event(.refresh, "Smart monitoring mode changed: \(modeNames[from] ?? "") -> \(modeNames[to] ?? "")")
     }
 
-    /// 重置智能监控模式状态
-    /// 在切换到固定模式或用户手动刷新时调用
-    func resetSmartMonitoringState() {
-        smartRefreshPolicy.reset()
-    }
 
     // MARK: - Account Management (v2.1.0)
     // 实际存取/持久化都在 AccountStore（Models/AccountStore.swift），这里只是门面转发，
@@ -1308,9 +777,6 @@ class UserSettings: ObservableObject {
     func updateAccount(_ account: Account, alias: String?) {
         accountStore.updateAccount(account, alias: alias)
     }
-
-    /// 用于显示的账户列表
-    var displayAccounts: [Account] { accountStore.displayAccounts }
 
     /// 当前账户的显示名称
     var currentAccountName: String? { accountStore.currentAccountName }
@@ -1391,7 +857,7 @@ class UserSettings: ObservableObject {
 
     /// 从系统读取实际的开机启动状态并更新UI
     func syncLaunchAtLoginStatus() {
-        launchAtLoginManager.refreshStatus()
+        launchAtLoginManager.refreshStatus(force: false)
     }
 
     // MARK: - Display Logic Helper Methods (v2.0)
@@ -1470,22 +936,10 @@ class UserSettings: ObservableObject {
             // 自定义模式：按用户选择排序，无论数据是否存在都显示
             // Codex 类型仅在有 Codex 账号时纳入候选；Debug mock 模式例外
             var orderedTypes: [LimitType] = [.fiveHour, .sevenDay, .extraUsage, .opusWeekly, .sonnetWeekly]
-            var shouldIncludeCodexTypes = !codexAccounts.isEmpty
-            #if DEBUG
-            if debugModeEnabled {
-                shouldIncludeCodexTypes = true
-            }
-            #endif
-            if shouldIncludeCodexTypes {
+            if !codexAccounts.isEmpty {
                 orderedTypes.append(contentsOf: [.codexPrimary, .codexSecondary, .codexExtraUsage])
             }
-            var shouldIncludeGeminiTypes = !geminiAccounts.isEmpty
-            #if DEBUG
-            if debugModeEnabled {
-                shouldIncludeGeminiTypes = true
-            }
-            #endif
-            if shouldIncludeGeminiTypes {
+            if !geminiAccounts.isEmpty {
                 orderedTypes.append(contentsOf: [.geminiFiveHour, .geminiWeekly,
                                                  .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly])
             }
