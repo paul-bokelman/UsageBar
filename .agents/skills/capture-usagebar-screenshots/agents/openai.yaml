@@ -1,0 +1,4 @@
+interface:
+  display_name: "Capture UsageBar Screenshots"
+  short_description: "Automate CleanShot screenshots of UsageBar"
+  default_prompt: "Use $capture-usagebar-screenshots to capture localized UsageBar window screenshots with CleanShot."

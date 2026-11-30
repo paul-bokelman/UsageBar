@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Static Info.plist for the Usage4Claude app target.
+    Static Info.plist for the UsageBar app target.
 
     Switched from Xcode's auto-generated Info.plist (GENERATE_INFOPLIST_FILE = YES)
     to this static file because third-party keys like SUFeedURL, SUPublicEDKey,
@@ -43,7 +43,9 @@
     <string></string>
 
     <!--
-        Sparkle keys. See docs/SPARKLE_SETUP.md for the one-time setup:
+        Sparkle keys. UsageBar has no release feed yet: automatic checks are OFF and
+        SUPublicEDKey is a placeholder inherited at the cut. Before shipping updates,
+        generate your own key pair and publish an appcast at SUFeedURL:
           1. Download Sparkle from https://github.com/sparkle-project/Sparkle/releases
           2. Run ./bin/generate_keys (private key lands in your login keychain;
              prints the public key)
@@ -55,17 +57,17 @@
         updates whose signature doesn't match the embedded SUPublicEDKey.
     -->
     <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/f-is-h/Usage4Claude/main/appcast.xml</string>
+    <string>https://raw.githubusercontent.com/paul-bokelman/UsageBar/main/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>p0CSf0X2mD0Z74yU64g36hGMQKpRE5/GFpaoyhhr6aY=</string>
     <key>SUEnableAutomaticChecks</key>
-    <true/>
+    <false/>
 
     <!--
         Under App Sandbox, Sparkle installs updates through a bundled XPC
         service (Installer.xpc). This key opts into that launcher service
         and pairs with the Sparkle mach-lookup exceptions in
-        Config/Usage4Claude.entitlements. See the "App Sandbox" section of
+        Config/UsageBar.entitlements. See the "App Sandbox" section of
         docs/SPARKLE_SETUP.md. (SUEnableDownloaderService is intentionally
         omitted — the app has network.client, so Sparkle downloads in-process.)
     -->

@@ -1,6 +1,6 @@
 //
 //  main.swift
-//  Usage4Claude
+//  UsageBar
 //
 //  Created by Claude Code on 2026-09-21.
 //  Copyright © 2026 f-is-h. All rights reserved.

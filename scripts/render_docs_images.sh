@@ -26,17 +26,17 @@ fail() { printf '\033[0;31m%s\033[0m\n' "$1" >&2; exit 1; }
 #    按修改时间取最新的一个，不能按名字排序：build/ 下会堆着多个版本号目录，
 #    字母序最大的未必是最近构建的。用旧产物渲染不会报错，只会悄悄出一张
 #    旧文案、旧资源的图——这种错最难发现
-APP=$(ls -dt "$ROOT"/build/Usage4Claude-Debug-*/Usage4Claude.app 2>/dev/null | head -1 || true)
+APP=$(ls -dt "$ROOT"/build/UsageBar-Debug-*/UsageBar.app 2>/dev/null | head -1 || true)
 
 #    源码比产物新也要重建，否则同样会拿到过期的 .lproj 和 Assets
-if [ -n "$APP" ] && [ -n "$(find "$ROOT/Usage4Claude" -newer "$APP/Contents/MacOS/Usage4Claude" -print -quit 2>/dev/null)" ]; then
+if [ -n "$APP" ] && [ -n "$(find "$ROOT/UsageBar" -newer "$APP/Contents/MacOS/UsageBar" -print -quit 2>/dev/null)" ]; then
     info "源码比构建产物新，重新构建…"
     APP=""
 fi
 
 if [ -z "$APP" ]; then
     ./scripts/build.sh --config Debug >/dev/null
-    APP=$(ls -dt "$ROOT"/build/Usage4Claude-Debug-*/Usage4Claude.app 2>/dev/null | head -1 || true)
+    APP=$(ls -dt "$ROOT"/build/UsageBar-Debug-*/UsageBar.app 2>/dev/null | head -1 || true)
     [ -n "$APP" ] || fail "构建没有产出 app"
 fi
 info "app bundle: ${APP#$ROOT/}"
@@ -49,10 +49,10 @@ SPARKLE=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 10 \
 
 # 3. app 的入口文件带 @main，会和渲染器自己的顶层代码冲突。
 #    复制一份去掉 @main，其余源码一个字不动
-sed '/^@main$/d' "$ROOT/Usage4Claude/App/ClaudeUsageMonitorApp.swift" \
+sed '/^@main$/d' "$ROOT/UsageBar/App/ClaudeUsageMonitorApp.swift" \
     > "$WORK/ClaudeUsageMonitorApp.nomain.swift"
 
-find "$ROOT/Usage4Claude" -name '*.swift' ! -name 'ClaudeUsageMonitorApp.swift' \
+find "$ROOT/UsageBar" -name '*.swift' ! -name 'ClaudeUsageMonitorApp.swift' \
     > "$WORK/sources.txt"
 echo "$WORK/ClaudeUsageMonitorApp.nomain.swift" >> "$WORK/sources.txt"
 info "编译 $(wc -l < "$WORK/sources.txt" | tr -d ' ') 个源文件…"

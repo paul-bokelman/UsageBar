@@ -9,20 +9,20 @@
 // against pure-function helpers without spinning up Xcode. Targets reference
 // existing source files in place via `path:` + `sources:` — no duplication,
 // no drift. As more pure code is extracted into focused files, add it to the
-// Usage4ClaudeCore target's `sources` and write tests in Tests/.
+// UsageBarCore target's `sources` and write tests in Tests/.
 //
 import PackageDescription
 
 let package = Package(
-    name: "Usage4ClaudeTests",
+    name: "UsageBarTests",
     platforms: [.macOS(.v13)],
     products: [
-        .library(name: "Usage4ClaudeCore", targets: ["Usage4ClaudeCore"])
+        .library(name: "UsageBarCore", targets: ["UsageBarCore"])
     ],
     targets: [
         .target(
-            name: "Usage4ClaudeCore",
-            path: "Usage4Claude",
+            name: "UsageBarCore",
+            path: "UsageBar",
             exclude: ["Resources"],
             sources: [
                 "Models/ClaudeAPIResponseModels.swift",
@@ -53,9 +53,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "Usage4ClaudeCoreTests",
-            dependencies: ["Usage4ClaudeCore"],
-            path: "Tests/Usage4ClaudeCoreTests"
+            name: "UsageBarCoreTests",
+            dependencies: ["UsageBarCore"],
+            path: "Tests/UsageBarCoreTests"
         )
     ]
 )

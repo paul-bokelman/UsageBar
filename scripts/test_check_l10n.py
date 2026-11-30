@@ -53,7 +53,7 @@ class ParseStringsTests(unittest.TestCase):
         entries, _ = parse_strings(
             "/*\n"
             "  Localizable.strings (English)\n"
-            "  Usage4Claude\n"
+            "  UsageBar\n"
             "*/\n"
             '"menu.about" = "About";\n'
         )
