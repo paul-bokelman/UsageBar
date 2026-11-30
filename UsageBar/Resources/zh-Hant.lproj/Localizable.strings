@@ -477,19 +477,19 @@
 
 /* Gemini */
 "usage.gemini_title" = "Gemini 用量";
-"usage.gemini_relogin" = "重新登入";
+"usage.gemini_relogin" = "打開 Antigravity";
 "gemini_five_hour_limit" = "Gemini 5小時限制";
 "gemini_weekly_limit" = "Gemini 每週限制";
 "account.gemini_accounts" = "Gemini 帳戶";
-"account.add_gemini_account" = "新增 Gemini 帳戶";
+"account.add_gemini_account" = "透過 Antigravity 連接 Gemini";
 "account.gemini_current_account" = "目前的 Gemini 帳戶";
-"account.gemini_session_note" = "已在 UsageBar 內登入 Google。移除帳戶會讓 UsageBar 登出 Google，不影響你的瀏覽器。";
-"menu.gemini_usage_page" = "Gemini 用量頁面";
-"weblogin.gemini_window_title" = "登入 Gemini";
-"weblogin.gemini_waiting_for_login" = "請使用訂閱了 Google AI 方案的 Google 帳戶登入";
-"weblogin.gemini_verifying" = "正在讀取 Gemini 用量…";
-"weblogin.gemini_no_usage" = "已登入，但 Gemini 沒有回傳此帳戶的用量限制。用量限制適用於 Google AI Plus、Pro 與 Ultra 方案。";
-"gemini.error.signed_out" = "已登出 Google。請重新登入以查看 Gemini 用量。";
-"gemini.error.unavailable" = "無法讀取 Gemini 用量，Google 可能更改了 Gemini 網頁版。";
+"account.gemini_session_note" = "Gemini 用量透過你的 Antigravity 登入讀取。移除帳戶後 UsageBar 將停止讀取，Antigravity 仍保持登入。";
+"gemini.error.signed_out" = "請登入 Antigravity 以查看 Gemini 用量。";
+"gemini.error.unavailable" = "無法從 Antigravity 讀取 Gemini 用量，Antigravity 更新可能改變了其運作方式。";
 "notification.gemini_session_expired_title" = "Gemini 工作階段已過期";
-"notification.gemini_session_expired_body" = "請重新登入 Google 以繼續監控 Gemini 用量。";
+"notification.gemini_session_expired_body" = "請重新登入 Antigravity 以繼續監控 Gemini 用量。";
+"account.gemini_connect_failed_title" = "無法連接 Gemini";
+"antigravity_3p_five_hour_limit" = "Antigravity Claude/GPT 5小時限制";
+"antigravity_3p_weekly_limit" = "Antigravity Claude/GPT 每週限制";
+"detail_row.antigravity_3p_five_hour" = "Claude/GPT 5小時";
+"detail_row.antigravity_3p_weekly" = "Claude/GPT 每週";

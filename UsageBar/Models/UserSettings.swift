@@ -163,10 +163,14 @@ enum LimitType: String, CaseIterable, Codable {
     case codexSecondary = "codex_secondary"
     /// Codex Extra Usage / credits
     case codexExtraUsage = "codex_extra_usage"
-    /// Gemini app 5-hour compute window
+    /// Gemini models, 5-hour window (Antigravity quota)
     case geminiFiveHour = "gemini_five_hour"
-    /// Gemini app weekly compute window
+    /// Gemini models, weekly window (Antigravity quota)
     case geminiWeekly = "gemini_weekly"
+    /// Claude and GPT models inside Antigravity, 5-hour window
+    case antigravityThirdPartyFiveHour = "antigravity_3p_five_hour"
+    /// Claude and GPT models inside Antigravity, weekly window
+    case antigravityThirdPartyWeekly = "antigravity_3p_weekly"
 
     /// 所属 Provider
     var provider: ProviderType {
@@ -175,7 +179,7 @@ enum LimitType: String, CaseIterable, Codable {
             return .claude
         case .codexPrimary, .codexSecondary, .codexExtraUsage:
             return .codex
-        case .geminiFiveHour, .geminiWeekly:
+        case .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
             return .gemini
         }
     }
@@ -184,6 +188,7 @@ enum LimitType: String, CaseIterable, Codable {
     var isCircular: Bool {
         return self == .fiveHour || self == .sevenDay || self == .codexPrimary || self == .codexSecondary
             || self == .geminiFiveHour || self == .geminiWeekly
+            || self == .antigravityThirdPartyFiveHour || self == .antigravityThirdPartyWeekly
     }
 
     /// 是否为矩形图标（Opus和Sonnet）
@@ -198,7 +203,7 @@ enum LimitType: String, CaseIterable, Codable {
 
     /// 是否使用虚线样式（7天类型）
     var usesDashedStyle: Bool {
-        return self == .sevenDay || self == .codexSecondary || self == .geminiWeekly
+        return self == .sevenDay || self == .codexSecondary || self == .geminiWeekly || self == .antigravityThirdPartyWeekly
     }
 
     /// 显示名称
@@ -224,6 +229,10 @@ enum LimitType: String, CaseIterable, Codable {
             return L.LimitTypes.geminiFiveHour
         case .geminiWeekly:
             return L.LimitTypes.geminiWeekly
+        case .antigravityThirdPartyFiveHour:
+            return L.LimitTypes.antigravityThirdPartyFiveHour
+        case .antigravityThirdPartyWeekly:
+            return L.LimitTypes.antigravityThirdPartyWeekly
         }
     }
 }
@@ -1446,6 +1455,13 @@ class UserSettings: ObservableObject {
                 if gemini.weekly != nil {
                     types.append(.geminiWeekly)
                 }
+                // Antigravity's Claude/GPT pool only once it has been used, so it doesn't crowd the column
+                if let used = gemini.thirdPartyFiveHour, used.percentage > 0 {
+                    types.append(.antigravityThirdPartyFiveHour)
+                }
+                if let used = gemini.thirdPartyWeekly, used.percentage > 0 {
+                    types.append(.antigravityThirdPartyWeekly)
+                }
             }
 
             return types
@@ -1470,7 +1486,8 @@ class UserSettings: ObservableObject {
             }
             #endif
             if shouldIncludeGeminiTypes {
-                orderedTypes.append(contentsOf: [.geminiFiveHour, .geminiWeekly])
+                orderedTypes.append(contentsOf: [.geminiFiveHour, .geminiWeekly,
+                                                 .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly])
             }
             return orderedTypes.filter { customDisplayTypes.contains($0) }
         }

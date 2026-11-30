@@ -477,19 +477,19 @@
 
 /* Gemini */
 "usage.gemini_title" = "Utilisation de Gemini";
-"usage.gemini_relogin" = "Se reconnecter";
+"usage.gemini_relogin" = "Ouvrir Antigravity";
 "gemini_five_hour_limit" = "Limite Gemini sur 5 heures";
 "gemini_weekly_limit" = "Limite hebdomadaire Gemini";
 "account.gemini_accounts" = "Compte Gemini";
-"account.add_gemini_account" = "Ajouter un compte Gemini";
+"account.add_gemini_account" = "Connecter Gemini via Antigravity";
 "account.gemini_current_account" = "Compte Gemini actuel";
-"account.gemini_session_note" = "Connecté à Google dans UsageBar. Supprimer le compte déconnecte UsageBar de Google ; votre navigateur n'est pas affecté.";
-"menu.gemini_usage_page" = "Page d'utilisation Gemini";
-"weblogin.gemini_window_title" = "Se connecter à Gemini";
-"weblogin.gemini_waiting_for_login" = "Connectez-vous avec le compte Google associé à votre forfait Google AI";
-"weblogin.gemini_verifying" = "Lecture de votre utilisation de Gemini…";
-"weblogin.gemini_no_usage" = "Connecté, mais Gemini n'indique aucune limite d'utilisation pour ce compte. Les limites concernent les forfaits Google AI Plus, Pro et Ultra.";
-"gemini.error.signed_out" = "Déconnecté de Google. Reconnectez-vous pour voir l'utilisation de Gemini.";
-"gemini.error.unavailable" = "Impossible de lire l'utilisation de Gemini. Google a peut-être modifié l'application web Gemini.";
+"account.gemini_session_note" = "L'utilisation de Gemini est lue via votre connexion Antigravity. Supprimer le compte arrête cette lecture ; Antigravity reste connecté.";
+"gemini.error.signed_out" = "Connectez-vous à Antigravity pour voir l'utilisation de Gemini.";
+"gemini.error.unavailable" = "Impossible de lire l'utilisation de Gemini depuis Antigravity. Une mise à jour d'Antigravity a peut-être changé son fonctionnement.";
 "notification.gemini_session_expired_title" = "Session Gemini expirée";
-"notification.gemini_session_expired_body" = "Reconnectez-vous à Google pour continuer à suivre votre utilisation de Gemini.";
+"notification.gemini_session_expired_body" = "Reconnectez-vous à Antigravity pour continuer à suivre votre utilisation de Gemini.";
+"account.gemini_connect_failed_title" = "Impossible de connecter Gemini";
+"antigravity_3p_five_hour_limit" = "Limite Claude/GPT Antigravity sur 5 heures";
+"antigravity_3p_weekly_limit" = "Limite hebdomadaire Claude/GPT Antigravity";
+"detail_row.antigravity_3p_five_hour" = "Claude/GPT 5 h";
+"detail_row.antigravity_3p_weekly" = "Claude/GPT hebdo";

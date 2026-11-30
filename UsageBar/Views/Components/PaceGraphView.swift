@@ -199,10 +199,10 @@ struct PaceGraphView: View {
     ///   codexPrimary 必为5小时窗口，codexSecondary 必为7天窗口
     private static func windowSeconds(for type: LimitType) -> TimeInterval {
         switch type {
-        case .fiveHour, .codexPrimary, .geminiFiveHour:
+        case .fiveHour, .codexPrimary, .geminiFiveHour, .antigravityThirdPartyFiveHour:
             return UsagePaceGraphMath.fiveHourWindow
         case .sevenDay, .opusWeekly, .sonnetWeekly, .extraUsage,
-             .codexSecondary, .codexExtraUsage, .geminiWeekly:
+             .codexSecondary, .codexExtraUsage, .geminiWeekly, .antigravityThirdPartyWeekly:
             return UsagePaceGraphMath.sevenDayWindow
         }
     }
@@ -262,7 +262,7 @@ extension PaceGraphView {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: Self.weeklyModelColor(type, $0.percentage))
                 }
-            case .extraUsage, .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly:
+            case .extraUsage, .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
                 return nil
             }
         }
@@ -315,7 +315,7 @@ extension PaceGraphView {
                           color: UsageColorScheme.codexSecondaryColorSwiftUI($0.percentage))
                 }
             case .codexExtraUsage, .fiveHour, .sevenDay, .extraUsage, .opusWeekly, .sonnetWeekly,
-                 .geminiFiveHour, .geminiWeekly:
+                 .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
                 return nil
             }
         }
@@ -351,6 +351,16 @@ extension PaceGraphView {
                 return (data.weekly ?? placeholder).map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.geminiWeeklyColorSwiftUI($0.percentage))
+                }
+            case .antigravityThirdPartyFiveHour:
+                return (data.thirdPartyFiveHour ?? placeholder).map {
+                    Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
+                          color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage))
+                }
+            case .antigravityThirdPartyWeekly:
+                return (data.thirdPartyWeekly ?? placeholder).map {
+                    Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
+                          color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage))
                 }
             default:
                 return nil

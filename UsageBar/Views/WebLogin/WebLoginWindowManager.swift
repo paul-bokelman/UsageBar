@@ -17,7 +17,6 @@ final class WebLoginWindowManager {
 
     private var loginWindow: NSWindow?
     private var codexLoginWindow: NSWindow?
-    private var geminiLoginController: GeminiLoginWindowController?
 
     private init() {}
 
@@ -79,42 +78,6 @@ final class WebLoginWindowManager {
     func closeCodexLoginWindow() {
         codexLoginWindow?.close()
         codexLoginWindow = nil
-    }
-
-    // MARK: - Gemini Login
-
-    /// Google sign-in inside UsageBar (embedded WebKit, shared cookie store with the usage reader).
-    @MainActor
-    func showGeminiLoginWindow(onAccountCreated: ((Account) -> Void)? = nil) {
-        if let window = geminiLoginController?.window, window.isVisible {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
-
-        let controller = GeminiLoginWindowController(onAccountCreated: onAccountCreated)
-        let window = controller.show()
-        geminiLoginController = controller
-
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification,
-            object: window,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.geminiLoginController = nil
-            }
-        }
-
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    @MainActor
-    func closeGeminiLoginWindow() {
-        let controller = geminiLoginController
-        geminiLoginController = nil
-        controller?.close()
     }
 
     // MARK: - Private

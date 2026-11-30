@@ -4,17 +4,14 @@
 //
 //  Pure data types + parsing for Google Gemini usage.
 //
-//  Two independent quota pools exist and are tracked separately:
+//  The source is Antigravity (Google's agentic IDE). UsageBar reuses the Google
+//  sign-in Antigravity keeps in the login keychain and asks the same endpoint
+//  Antigravity's own quota panel uses:
+//  `aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary`.
 //
-//  1. Gemini app (gemini.google.com) — the Google AI subscription's compute-based
-//     ("GXU") limits: a 5-hour window and a weekly window. Source: the web app's
-//     GraphQL `UsagePageQuery` → `viewer.rpcs.getUsageInfo`, authenticated with the
-//     user's Google web session.
-//
-//  2. Antigravity — Google's agentic IDE has its own pool (it does NOT share the
-//     Gemini app's numbers), split into a "Gemini Models" group and a
-//     "Claude and GPT models" group, each with 5-hour + weekly buckets. Source:
-//     `aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary`.
+//  The response has two groups, each with a 5-hour and a weekly bucket:
+//  "Gemini Models" and "Claude and GPT models". Antigravity's pool is separate
+//  from the Gemini app's (gemini.google.com/usage), so the numbers differ.
 //
 //  Everything here must stay free of `L.*` / Logger / UI dependencies so it can be
 //  compiled into the SwiftPM test target.
@@ -24,57 +21,30 @@ import Foundation
 
 // MARK: - Internal model
 
-/// Normalized Gemini usage (app pool, optionally with the Antigravity pool attached).
+/// Normalized Gemini usage from Antigravity's quota summary.
 nonisolated struct GeminiUsageData: Sendable, Equatable {
-    /// Gemini app 5-hour window.
+    /// Gemini models, 5-hour window.
     let fiveHour: LimitData?
-    /// Gemini app weekly window.
+    /// Gemini models, weekly window.
     let weekly: LimitData?
-    /// Subscription tier as reported by Google (e.g. "TIER1" = Google AI Pro).
-    let subscriptionTier: String?
-    /// Whether AI-credit overage is switched on for the Gemini app.
-    let usesOverageCredits: Bool
-
-    /// Antigravity pool, when an Antigravity sign-in is available.
-    var antigravity: AntigravityQuota?
+    /// Claude and GPT models inside Antigravity, 5-hour window.
+    let thirdPartyFiveHour: LimitData?
+    /// Claude and GPT models inside Antigravity, weekly window.
+    let thirdPartyWeekly: LimitData?
 
     struct LimitData: Sendable, Equatable {
         /// Percentage used, 0–100.
         let percentage: Double
-        /// When the window fully refreshes; nil if unknown.
+        /// When the window fully refreshes; nil if unknown (Google omits it for an unused window).
         let resetsAt: Date?
     }
 
-    init(fiveHour: LimitData?, weekly: LimitData?, subscriptionTier: String?,
-         usesOverageCredits: Bool, antigravity: AntigravityQuota? = nil) {
+    init(fiveHour: LimitData?, weekly: LimitData?,
+         thirdPartyFiveHour: LimitData? = nil, thirdPartyWeekly: LimitData? = nil) {
         self.fiveHour = fiveHour
         self.weekly = weekly
-        self.subscriptionTier = subscriptionTier
-        self.usesOverageCredits = usesOverageCredits
-        self.antigravity = antigravity
-    }
-
-    /// Human-readable plan name for a Google subscription tier code.
-    static func planName(forTier tier: String?) -> String? {
-        switch tier?.uppercased() {
-        case "TIER1": return "Google AI Pro"
-        case "TIER2": return "Google AI Ultra"
-        case "HELIUM", "TIER_HELIUM": return "Google AI Plus"
-        case nil, "": return nil
-        default: return tier
-        }
-    }
-}
-
-/// Antigravity's per-group quota (each group has a 5-hour and a weekly bucket).
-nonisolated struct AntigravityQuota: Sendable, Equatable {
-    let gemini: Group?
-    let thirdParty: Group?
-
-    struct Group: Sendable, Equatable {
-        let displayName: String
-        let fiveHour: GeminiUsageData.LimitData?
-        let weekly: GeminiUsageData.LimitData?
+        self.thirdPartyFiveHour = thirdPartyFiveHour
+        self.thirdPartyWeekly = thirdPartyWeekly
     }
 }
 
@@ -98,66 +68,6 @@ nonisolated enum GeminiDateParser {
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
         return plain.date(from: s)
-    }
-}
-
-// MARK: - Gemini app response (GraphQL getUsageInfo)
-
-/// `viewer.rpcs.getUsageInfo` from the Gemini web GraphQL `UsagePageQuery`.
-nonisolated struct GeminiUsageInfoResponse: Codable, Sendable {
-    let subscriptionTier: String?
-    let pools: [Pool]?
-    let useOverageAiCredits: Bool?
-
-    struct Pool: Codable, Sendable {
-        /// `GXU_FIVE_HOURLY` or `GXU_WEEKLY` (other values are ignored).
-        let poolType: String?
-        /// 0–100.
-        let percentageUsed: Double?
-        let gxu: Gxu?
-    }
-
-    struct Gxu: Codable, Sendable {
-        let windowRefreshesAt: String?
-    }
-
-    static let fiveHourPoolType = "GXU_FIVE_HOURLY"
-    static let weeklyPoolType = "GXU_WEEKLY"
-
-    func toGeminiUsageData() -> GeminiUsageData {
-        func limit(_ type: String) -> GeminiUsageData.LimitData? {
-            guard let pool = pools?.first(where: { $0.poolType == type }) else { return nil }
-            let pct = min(max(pool.percentageUsed ?? 0, 0), 100)
-            return .init(percentage: pct, resetsAt: GeminiDateParser.parse(pool.gxu?.windowRefreshesAt))
-        }
-        return GeminiUsageData(
-            fiveHour: limit(Self.fiveHourPoolType),
-            weekly: limit(Self.weeklyPoolType),
-            subscriptionTier: subscriptionTier,
-            usesOverageCredits: useOverageAiCredits ?? false
-        )
-    }
-
-    /// Extracts `getUsageInfo` from a raw GraphQL response body.
-    ///
-    /// The endpoint returns a JSON array of results (`[{"data": {...}}]`), but a plain
-    /// object is accepted too. Returns nil when the payload has no usage info
-    /// (e.g. a different query, or a GraphQL error).
-    static func extract(fromGraphQLBody data: Data) -> GeminiUsageInfoResponse? {
-        guard let root = try? JSONSerialization.jsonObject(with: data) else { return nil }
-        let results: [Any] = (root as? [Any]) ?? [root]
-        for case let result as [String: Any] in results {
-            guard let payload = result["data"] as? [String: Any],
-                  let viewer = payload["viewer"] as? [String: Any],
-                  let rpcs = viewer["rpcs"] as? [String: Any],
-                  let info = rpcs["getUsageInfo"],
-                  !(info is NSNull),
-                  let infoData = try? JSONSerialization.data(withJSONObject: info),
-                  let decoded = try? JSONDecoder().decode(GeminiUsageInfoResponse.self, from: infoData)
-            else { continue }
-            return decoded
-        }
-        return nil
     }
 }
 
@@ -185,34 +95,39 @@ nonisolated struct AntigravityQuotaSummaryResponse: Codable, Sendable {
         let bucketId: String?
         /// `5h` or `weekly`.
         let window: String?
-        /// 0–1, fraction REMAINING (not used).
+        /// 0–1, fraction REMAINING.
         let remainingFraction: Double?
         let resetTime: String?
     }
 
-    func toAntigravityQuota() -> AntigravityQuota {
-        let groups = summary?.response?.groups ?? []
+    /// Whether the response carries any bucket at all.
+    var hasBuckets: Bool {
+        (summary?.response?.groups ?? []).contains { !($0.buckets ?? []).isEmpty }
+    }
 
-        func convert(_ group: Group) -> AntigravityQuota.Group {
-            func limit(_ window: String) -> GeminiUsageData.LimitData? {
-                guard let bucket = group.buckets?.first(where: { $0.window == window }) else { return nil }
-                let remaining = min(max(bucket.remainingFraction ?? 1, 0), 1)
-                return .init(percentage: (1 - remaining) * 100,
-                             resetsAt: GeminiDateParser.parse(bucket.resetTime))
-            }
-            return .init(displayName: group.displayName ?? "",
-                         fiveHour: limit("5h"),
-                         weekly: limit("weekly"))
-        }
+    func toGeminiUsageData() -> GeminiUsageData {
+        let groups = summary?.response?.groups ?? []
 
         func isGemini(_ g: Group) -> Bool {
             (g.buckets ?? []).contains { $0.bucketId?.hasPrefix("gemini") == true }
                 || g.displayName?.localizedCaseInsensitiveContains("gemini") == true
         }
 
-        let gemini = groups.first(where: isGemini).map(convert)
-        let thirdParty = groups.first(where: { !isGemini($0) }).map(convert)
-        return AntigravityQuota(gemini: gemini, thirdParty: thirdParty)
+        func limit(_ group: Group?, _ window: String) -> GeminiUsageData.LimitData? {
+            guard let bucket = group?.buckets?.first(where: { $0.window == window }) else { return nil }
+            let remaining = min(max(bucket.remainingFraction ?? 1, 0), 1)
+            return .init(percentage: (1 - remaining) * 100,
+                         resetsAt: GeminiDateParser.parse(bucket.resetTime))
+        }
+
+        let gemini = groups.first(where: isGemini)
+        let thirdParty = groups.first(where: { !isGemini($0) })
+        return GeminiUsageData(
+            fiveHour: limit(gemini, "5h"),
+            weekly: limit(gemini, "weekly"),
+            thirdPartyFiveHour: limit(thirdParty, "5h"),
+            thirdPartyWeekly: limit(thirdParty, "weekly")
+        )
     }
 }
 
@@ -220,14 +135,18 @@ nonisolated struct AntigravityQuotaSummaryResponse: Codable, Sendable {
 
 /// Antigravity stores its Google OAuth token via go-keyring:
 /// service `gemini`, account `antigravity`, value `go-keyring-base64:<base64 JSON>`.
+/// Antigravity refreshes the access token in memory and rarely writes it back, so the
+/// stored access token is usually stale; the refresh token is what UsageBar relies on.
 nonisolated struct AntigravityStoredCredential: Sendable {
-    let accessToken: String
+    let accessToken: String?
+    let refreshToken: String?
     let expiry: Date?
     let email: String?
 
-    var isExpired: Bool {
-        guard let expiry else { return false }
-        return expiry.timeIntervalSinceNow < 60
+    /// Whether the stored access token can still be used (with a minute of slack).
+    var hasUsableAccessToken: Bool {
+        guard let accessToken, !accessToken.isEmpty, let expiry else { return false }
+        return expiry.timeIntervalSinceNow > 60
     }
 
     static let keychainService = "gemini"
@@ -242,14 +161,87 @@ nonisolated struct AntigravityStoredCredential: Sendable {
             payload = text
         }
         guard let obj = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any],
-              let token = obj["token"] as? [String: Any],
-              let access = token["access_token"] as? String, !access.isEmpty
-        else { return nil }
+              let token = obj["token"] as? [String: Any] else { return nil }
+        let access = (token["access_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let refresh = (token["refresh_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        guard access != nil || refresh != nil else { return nil }
         return AntigravityStoredCredential(
             accessToken: access,
+            refreshToken: refresh,
             expiry: GeminiDateParser.parse(token["expiry"] as? String),
             email: obj["id_token_email"] as? String
         )
+    }
+}
+
+// MARK: - Antigravity OAuth client
+
+/// Antigravity's Google OAuth client (installed-app client: ID + secret embedded in the app).
+/// UsageBar reads them from the installed Antigravity at runtime instead of shipping them.
+nonisolated struct AntigravityOAuthClient: Sendable, Equatable {
+    let clientID: String
+    let clientSecret: String
+
+    /// Every (client ID, secret) pairing found in a binary. Antigravity embeds several
+    /// clients; which pair issued the stored refresh token is found by trying them.
+    static func candidates(in binary: Data) -> [AntigravityOAuthClient] {
+        let ids = clientIDs(in: binary)
+        let secrets = clientSecrets(in: binary)
+        return ids.flatMap { id in secrets.map { AntigravityOAuthClient(clientID: id, clientSecret: $0) } }
+    }
+
+    private static let idSuffix = Data(".apps.googleusercontent.com".utf8)
+    private static let secretPrefix = Data("GOCSPX-".utf8)
+    /// Secrets are a fixed 28 characters after the prefix. The binary's string table runs them
+    /// straight into the next string, so the length must be exact rather than "until a non-match".
+    private static let secretBodyLength = 28
+
+    /// `<digits>-<32 lowercase alphanumerics>.apps.googleusercontent.com`
+    static func clientIDs(in binary: Data) -> [String] {
+        var result: [String] = []
+        forEachOccurrence(of: idSuffix, in: binary) { hit in
+            // Read backwards: 32-character hash, "-", then the project number's digits.
+            // Whatever precedes the number belongs to the previous string in the table.
+            let hashStart = hit - 32
+            guard hashStart - 1 > binary.startIndex,
+                  binary[hashStart..<hit].allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x7A) }),
+                  binary[hashStart - 1] == 0x2D else { return }
+            var numberStart = hashStart - 1
+            while numberStart > binary.startIndex, binary[numberStart - 1] >= 0x30, binary[numberStart - 1] <= 0x39 {
+                numberStart -= 1
+            }
+            guard hashStart - 1 - numberStart >= 6,
+                  let number = String(data: binary[numberStart..<(hashStart - 1)], encoding: .ascii),
+                  let hash = String(data: binary[hashStart..<hit], encoding: .ascii) else { return }
+            let id = "\(number)-\(hash).apps.googleusercontent.com"
+            if !result.contains(id) { result.append(id) }
+        }
+        return result
+    }
+
+    static func clientSecrets(in binary: Data) -> [String] {
+        var result: [String] = []
+        forEachOccurrence(of: secretPrefix, in: binary) { hit in
+            let bodyStart = hit + secretPrefix.count
+            guard bodyStart + secretBodyLength <= binary.endIndex else { return }
+            let body = binary[bodyStart..<(bodyStart + secretBodyLength)]
+            let valid = body.allSatisfy { b in
+                (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || b == 0x2D || b == 0x5F
+            }
+            guard valid, let text = String(data: body, encoding: .ascii) else { return }
+            let secret = "GOCSPX-" + text
+            if !result.contains(secret) { result.append(secret) }
+        }
+        return result
+    }
+
+    private static func forEachOccurrence(of needle: Data, in haystack: Data, _ body: (Data.Index) -> Void) {
+        var searchStart = haystack.startIndex
+        while searchStart < haystack.endIndex,
+              let range = haystack.range(of: needle, in: searchStart..<haystack.endIndex) {
+            body(range.lowerBound)
+            searchStart = range.upperBound
+        }
     }
 }
 
@@ -263,8 +255,10 @@ extension GeminiUsageData.LimitData {
 }
 
 extension GeminiUsageData {
-    /// The higher of the two windows, used for smart refresh pacing.
+    /// The highest window, used for smart refresh pacing.
     var maxUtilization: Double {
-        max(fiveHour?.percentage ?? 0, weekly?.percentage ?? 0)
+        [fiveHour, weekly, thirdPartyFiveHour, thirdPartyWeekly]
+            .compactMap { $0?.percentage }
+            .max() ?? 0
     }
 }

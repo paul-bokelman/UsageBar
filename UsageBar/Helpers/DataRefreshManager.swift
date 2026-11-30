@@ -954,7 +954,6 @@ class DataRefreshManager: ObservableObject {
         case .gemini:
             geminiBackoff = .initial
             geminiSessionExpiredNotified = false
-            geminiApiService.resetSession()
             clearGeminiUsageState()
             if shouldFetchGeminiUsage {
                 fetchGeminiOnly()
@@ -1046,10 +1045,10 @@ class DataRefreshManager: ObservableObject {
             return .serverError
         case UsageError.cloudflareBlocked:
             return .serverError
-        case UsageError.networkError, GeminiFetchError.timedOut:
+        case UsageError.networkError:
             return .network
         case GeminiFetchError.usageUnavailable:
-            // Usually a Gemini web deploy changed the page; don't hammer it every minute
+            // Usually an Antigravity update changed something; don't hammer Google every minute
             return .serverError
         default:
             return nil

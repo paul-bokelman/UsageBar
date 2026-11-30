@@ -197,9 +197,6 @@ class MenuBarManager: ObservableObject {
         }
     }
 
-    @objc func openGeminiUsagePage() {
-        NSWorkspace.shared.open(GeminiAPIService.usagePageURL)
-    }
 
     @objc func quitApp() {
         NSApplication.shared.terminate(nil)
@@ -219,10 +216,7 @@ class MenuBarManager: ObservableObject {
             dataManager.handleGeminiOnlyRefresh()
         case .geminiRelogin:
             closePopover()
-            WebLoginWindowManager.shared.showGeminiLoginWindow()
-        case .geminiUsagePage:
-            closePopover()
-            openGeminiUsagePage()
+            GeminiAPIService.shared.openAntigravity()
         case .settings:
             closePopover()
             openSettingsWindow(tab: .display)

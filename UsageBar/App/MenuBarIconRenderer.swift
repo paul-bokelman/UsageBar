@@ -205,6 +205,8 @@ class MenuBarIconRenderer {
             switch type {
             case .geminiFiveHour: real = gemini.fiveHour?.percentage
             case .geminiWeekly: real = gemini.weekly?.percentage
+            case .antigravityThirdPartyFiveHour: real = gemini.thirdPartyFiveHour?.percentage
+            case .antigravityThirdPartyWeekly: real = gemini.thirdPartyWeekly?.percentage
             default: return nil
             }
             guard let percentage = real ?? (showPlaceholder ? 0 : nil) else { return nil }
@@ -229,6 +231,13 @@ class MenuBarIconRenderer {
             }
             let color = UsageColorScheme.geminiWeeklyColorAdaptive(percentage, for: button)
             return createCircleImage(state: state, size: size, colorOverride: color, useDashedStyle: true, button: button, removeBackground: removeBackground)
+        case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
+            let weekly = type == .antigravityThirdPartyWeekly
+            if isMonochrome {
+                return createCircleTemplateImage(state: state, size: size, useSevenDayStyle: weekly, button: button, removeBackground: true)
+            }
+            let color = UsageColorScheme.antigravityThirdPartyColorAdaptive(percentage, for: button)
+            return createCircleImage(state: state, size: size, colorOverride: color, useDashedStyle: weekly, button: button, removeBackground: removeBackground)
         default:
             return nil
         }
@@ -635,7 +644,7 @@ class MenuBarIconRenderer {
             guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
             return ShapeIconRenderer.createHexagonIcon(state: displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
 
-        case .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly:
+        case .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
             // Codex and Gemini render from their own data (buildCodexIcons / buildGeminiIcons)
             return nil
         }

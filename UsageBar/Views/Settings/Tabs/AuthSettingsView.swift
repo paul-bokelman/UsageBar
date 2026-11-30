@@ -108,8 +108,8 @@ struct AuthSettingsView: View {
             Button(L.Account.delete, role: .destructive) {
                 if let account = geminiAccountToDelete {
                     settings.removeGeminiAccount(account)
-                    // Removing the account also signs UsageBar's own web session out of Google
-                    Task { await GeminiAPIService.shared.signOut() }
+                    // Don't reconnect on the next launch; Antigravity itself stays signed in
+                    GeminiAPIService.shared.disconnect()
                 }
             }
         } message: {
@@ -225,7 +225,7 @@ struct AuthSettingsView: View {
                     title: ProviderType.gemini.displayName,
                     help: L.Account.addGeminiAccount
                 ) {
-                    WebLoginWindowManager.shared.showGeminiLoginWindow()
+                    GeminiAPIService.shared.connectInteractively()
                 }
             }
         }

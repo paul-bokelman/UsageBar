@@ -519,17 +519,6 @@ class MenuBarUI: NSObject {
             menu.addItem(codexStatusItem)
         }
 
-        if !settings.geminiAccounts.isEmpty {
-            let geminiItem = NSMenuItem(
-                title: L.Menu.geminiUsagePage,
-                action: #selector(MenuBarManager.openGeminiUsagePage),
-                keyEquivalent: ""
-            )
-            geminiItem.target = target
-            setMenuItemIcon(geminiItem, systemName: "sparkle")
-            menu.addItem(geminiItem)
-        }
-
         menu.addItem(NSMenuItem.separator())
 
         // 退出

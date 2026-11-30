@@ -2,138 +2,135 @@
 //  GeminiAPIService.swift
 //  UsageBar
 //
-//  Reads Gemini app usage (the Google AI plan's 5-hour and weekly compute limits).
+//  Reads Gemini usage from Antigravity's quota summary.
 //
-//  There is no public API for this. The Gemini web app's usage page
-//  (gemini.google.com/usage) loads it through a GraphQL persisted query whose
-//  `query_signature` changes with every web deploy, so the request can't be
-//  hard-coded. Instead UsageBar keeps a hidden WKWebView signed in to Google:
+//  Google has no public usage API, and the Gemini web app can't be signed in to
+//  reliably from an embedded browser. Antigravity (Google's agentic IDE) already
+//  holds a Google sign-in in the login keychain and shows its quota from:
 //
-//  1. A user script hooks `window.fetch` and posts any GraphQL response that
-//     contains `getUsageInfo` back to native code, along with the request URL.
-//  2. The first refresh loads /usage; the page fires the query itself.
-//  3. Later refreshes replay the captured request inside the same page (cheap,
-//     same-origin, the page's own cookies). If that fails, the page reloads and
-//     captures a fresh request, which also picks up a new deploy's signature.
+//      GET https://aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary
+//      Authorization: Bearer <access token>, User-Agent: antigravity/<version> …
 //
-//  The Google session lives in WKWebsiteDataStore.default(), shared with the
-//  sign-in window. Only Google-domain cookies are ever touched here.
+//  UsageBar does the same:
+//  1. Reads Antigravity's keychain item (service `gemini`, account `antigravity`).
+//     macOS asks the user once whether UsageBar may read it.
+//  2. Uses the stored access token while it is valid. Antigravity refreshes in
+//     memory and rarely writes back, so usually UsageBar refreshes it itself with
+//     the stored refresh token and Antigravity's own OAuth client, read from the
+//     installed app. Google doesn't rotate these refresh tokens, so this never
+//     signs Antigravity out. Nothing is written back to Antigravity's item.
+//  3. Calls the quota endpoint.
 //
 
+import AppKit
 import Foundation
-import WebKit
+import Security
 
 /// Gemini-specific fetch failures.
 enum GeminiFetchError: LocalizedError, Equatable {
-    /// No Google session (redirected to sign-in, or the page has no signed-in user).
+    /// Antigravity isn't installed or isn't signed in, or Google rejected its sign-in.
     case signedOut
-    /// Signed in, but the page never produced usage data (no Google AI plan, or the web app changed).
+    /// Signed in, but the quota couldn't be read (no quota returned, or Antigravity changed).
     case usageUnavailable
-    /// The page didn't finish in time.
-    case timedOut
 
     var errorDescription: String? {
         switch self {
         case .signedOut: return L.Usage.geminiSignedOut
         case .usageUnavailable: return L.Usage.geminiUnavailable
-        case .timedOut: return L.Error.networkFailed
         }
     }
-}
-
-/// The signed-in Google identity, read from the Gemini page.
-struct GeminiIdentity: Equatable {
-    let email: String
 }
 
 @MainActor
-final class GeminiAPIService: NSObject {
+final class GeminiAPIService {
 
     static let shared = GeminiAPIService()
 
-    static let usagePageURL = URL(string: "https://gemini.google.com/usage")!
-    /// Google's sign-in, returning to the usage page so the hook captures the query right away.
-    static let signInURL = URL(string: "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fgemini.google.com%2Fusage&hl=en")!
+    static let quotaURL = URL(string: "https://aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary")!
+    static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
+    static let antigravityBundleID = "com.google.antigravity"
 
-    /// Google blocks sign-in from user agents it considers embedded browsers; present as Safari.
-    static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15"
-
-    static let messageHandlerName = "usageBarGemini"
-
-    /// Injected at document start in the page world.
-    static let hookScript = """
-    (() => {
-      if (window.__usageBarHooked) { return; }
-      window.__usageBarHooked = true;
-      const post = (message) => {
-        try { window.webkit.messageHandlers.\(messageHandlerName).postMessage(message); } catch (e) {}
-      };
-      const originalFetch = window.fetch;
-      window.fetch = async function(input, init) {
-        let url = '';
-        let replayInput = null;
-        try {
-          url = String((input && input.url) || input);
-          // Keep the page's own request (headers included) so refreshes can replay it exactly
-          if (url.indexOf('/graphql/') !== -1) {
-            replayInput = (typeof Request !== 'undefined' && input instanceof Request) ? input.clone() : input;
-          }
-        } catch (e) {}
-        const response = await originalFetch.apply(this, arguments);
-        if (replayInput !== null) {
-          response.clone().text().then((body) => {
-            if (body.indexOf('getUsageInfo') !== -1) {
-              window.__usageBarReplay = { input: replayInput, init: init };
-              post({ kind: 'usage', url: url, body: body });
-            }
-          }).catch(() => {});
-        }
-        return response;
-      };
-    })();
-    """
-
-    /// Builds a configuration that shares Google cookies with the sign-in window and
-    /// carries the usage hook. `handler` receives the hook's messages.
-    static func makeConfiguration(messageHandler handler: WKScriptMessageHandler) -> WKWebViewConfiguration {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        let controller = WKUserContentController()
-        controller.addUserScript(WKUserScript(source: hookScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        controller.add(WeakScriptMessageHandler(handler), name: messageHandlerName)
-        config.userContentController = controller
-        return config
-    }
-
-    /// Reads the signed-in account from a loaded Gemini page. Nil when signed out.
-    static func readIdentity(from webView: WKWebView) async -> GeminiIdentity? {
-        let script = """
-        const g = window.WIZ_global_data || {};
-        return { signedIn: !!g.SNlM0e, email: (typeof g.oPEP7c === 'string') ? g.oPEP7c : '' };
-        """
-        guard let result = try? await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any],
-              (result["signedIn"] as? Bool) == true else { return nil }
-        let email = (result["email"] as? String) ?? ""
-        return GeminiIdentity(email: email)
-    }
-
-    /// Whether a URL is Google's sign-in flow (i.e. the session is gone).
-    static func isSignInURL(_ url: URL?) -> Bool {
-        guard let host = url?.host?.lowercased() else { return false }
-        return host == "accounts.google.com" || host.hasSuffix(".accounts.google.com")
-    }
+    /// UserDefaults flag: the user removed the Gemini account, so don't reconnect on launch.
+    static let autoConnectDisabledKey = "geminiAutoConnectDisabled"
 
     // MARK: - State
 
-    private var webView: WKWebView?
-    /// Captured GraphQL request URL (relative or absolute) for cheap replays.
-    private var capturedQueryURL: String?
-    private var pendingCapture: CheckedContinuation<Result<GeminiUsageData, Error>, Never>?
+    private var credential: AntigravityStoredCredential?
+    private var accessToken: String?
+    private var accessTokenExpiry: Date?
+    private var client: AntigravityOAuthClient?
     private var inFlight: Task<Result<GeminiUsageData, Error>, Never>?
 
-    private let pageTimeout: TimeInterval = 30
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 20
+        config.httpCookieStorage = nil
+        return URLSession(configuration: config)
+    }()
 
-    private override init() {}
+    private init() {}
+
+    // MARK: - Antigravity install
+
+    static var antigravityAppURL: URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: antigravityBundleID)
+            ?? {
+                let fallback = URL(fileURLWithPath: "/Applications/Antigravity.app")
+                return FileManager.default.fileExists(atPath: fallback.path) ? fallback : nil
+            }()
+    }
+
+    static var antigravityVersion: String {
+        guard let url = antigravityAppURL,
+              let version = Bundle(url: url)?.infoDictionary?["CFBundleShortVersionString"] as? String
+        else { return "2.36.0" }
+        return version
+    }
+
+    /// Antigravity's server rejects requests whose User-Agent doesn't start with `antigravity`.
+    static var userAgent: String {
+        #if arch(arm64)
+        let arch = "arm64"
+        #else
+        let arch = "amd64"
+        #endif
+        return "antigravity/\(antigravityVersion) darwin/\(arch)"
+    }
+
+    /// Whether Antigravity's keychain item exists. Reads attributes only, so macOS doesn't prompt.
+    nonisolated static func antigravityCredentialExists() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: AntigravityStoredCredential.keychainService,
+            kSecAttrAccount as String: AntigravityStoredCredential.keychainAccount,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
+    }
+
+    /// Reads Antigravity's keychain item. The first read makes macOS ask the user for access.
+    nonisolated static func readAntigravityCredential() -> AntigravityStoredCredential? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: AntigravityStoredCredential.keychainService,
+            kSecAttrAccount as String: AntigravityStoredCredential.keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess,
+              let data = result as? Data,
+              let raw = String(data: data, encoding: .utf8) else {
+            if status != errSecItemNotFound {
+                AppLog.warning(.keychain, "Reading Antigravity's keychain item failed, OSStatus \(status)")
+            }
+            return nil
+        }
+        return AntigravityStoredCredential.parse(raw)
+    }
 
     // MARK: - Public API
 
@@ -154,6 +151,92 @@ final class GeminiAPIService: NSObject {
         guard UserSettings.shared.hasValidGeminiCredentials else {
             return .failure(UsageError.noCredentials)
         }
+        return await sharedFetch()
+    }
+
+    /// Connects to Antigravity's sign-in: reads it, checks the quota can be fetched, and
+    /// stores the Gemini account. Used by Settings and by the automatic connect on launch.
+    func connect() async -> Result<Account, Error> {
+        resetSession()
+        switch await sharedFetch() {
+        case .failure(let error):
+            return .failure(error)
+        case .success:
+            let email = credential?.email ?? ""
+            let account = Account(
+                sessionKey: "antigravity",
+                organizationId: email.isEmpty ? "antigravity" : email,
+                organizationName: email.isEmpty ? "Antigravity" : email,
+                provider: .gemini
+            )
+            UserDefaults.standard.removeObject(forKey: Self.autoConnectDisabledKey)
+            let stored = UserSettings.shared.setGeminiAccount(account)
+            AppLog.event(.auth, "Gemini connected through Antigravity")
+            return .success(stored)
+        }
+    }
+
+    /// Connect from a button: on failure, explain and offer to open Antigravity.
+    func connectInteractively(onConnected: ((Account) -> Void)? = nil) {
+        Task { @MainActor in
+            switch await self.connect() {
+            case .success(let account):
+                onConnected?(account)
+            case .failure(let error):
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = L.Account.geminiConnectFailedTitle
+                alert.informativeText = error.localizedDescription
+                alert.addButton(withTitle: L.Usage.geminiRelogin)
+                alert.addButton(withTitle: L.Account.cancel)
+                NSApp.activate(ignoringOtherApps: true)
+                if alert.runModal() == .alertFirstButtonReturn {
+                    self.openAntigravity()
+                }
+            }
+        }
+    }
+
+    /// On launch: if Gemini isn't set up and Antigravity is signed in, connect quietly.
+    func autoConnectIfNeeded() {
+        guard UserSettings.shared.geminiAccounts.isEmpty,
+              !UserDefaults.standard.bool(forKey: Self.autoConnectDisabledKey) else { return }
+        Task { @MainActor in
+            let exists = await Task.detached { Self.antigravityCredentialExists() }.value
+            guard exists, UserSettings.shared.geminiAccounts.isEmpty else { return }
+            AppLog.event(.auth, "Antigravity sign-in found; connecting Gemini")
+            if case .failure(let error) = await self.connect() {
+                AppLog.warning(.auth, "Automatic Gemini connect failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Opens Antigravity so the user can sign in there; Gemini usage comes from that sign-in.
+    func openAntigravity() {
+        resetSession()
+        if let url = Self.antigravityAppURL {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        } else if let url = URL(string: "https://antigravity.google/download") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Called when the user removes the Gemini account.
+    func disconnect() {
+        UserDefaults.standard.set(true, forKey: Self.autoConnectDisabledKey)
+        resetSession()
+    }
+
+    /// Forgets cached tokens so the next fetch re-reads Antigravity's keychain item.
+    func resetSession() {
+        credential = nil
+        accessToken = nil
+        accessTokenExpiry = nil
+    }
+
+    // MARK: - Fetch
+
+    private func sharedFetch() async -> Result<GeminiUsageData, Error> {
         if let inFlight {
             return await inFlight.value
         }
@@ -167,136 +250,143 @@ final class GeminiAPIService: NSObject {
         return result
     }
 
-    /// Drops the hidden page (e.g. after sign-out or an account change).
-    func resetSession() {
-        resolvePending(.failure(UsageError.requestCancelled))
-        webView?.stopLoading()
-        webView?.navigationDelegate = nil
-        webView = nil
-        capturedQueryURL = nil
-    }
-
-    /// Signs UsageBar out of Google by deleting Google cookies and site data from the shared store.
-    func signOut() async {
-        resetSession()
-        let store = WKWebsiteDataStore.default()
-        let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
-        let googleRecords = records.filter { Self.isGoogleDomain($0.displayName) }
-        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: googleRecords)
-        AppLog.event(.auth, "Gemini sign-out cleared \(googleRecords.count) Google website data record(s)")
-    }
-
-    static func isGoogleDomain(_ domain: String) -> Bool {
-        let d = domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        let roots = ["google.com", "gemini.google.com", "googleusercontent.com", "gstatic.com", "youtube.com"]
-        return roots.contains { d == $0 || d.hasSuffix("." + $0) } || d.hasPrefix("google.")
-    }
-
-    // MARK: - Fetch
-
     private func performFetch() async -> Result<GeminiUsageData, Error> {
-        // 1. Cheap path: replay the captured request in the already-loaded page
-        if let webView, let url = capturedQueryURL, webView.url?.host == Self.usagePageURL.host {
-            switch await replay(url: url, in: webView) {
-            case .success(let data):
-                return .success(data)
-            case .failure(let error):
-                if case GeminiFetchError.signedOut = error { return .failure(error) }
-                AppLog.trace(.api, "Gemini usage replay failed (\(error.localizedDescription)); reloading the usage page")
-            }
-        }
-        // 2. Load the usage page and let it fire the query
-        return await loadUsagePage()
-    }
-
-    private func replay(url: String, in webView: WKWebView) async -> Result<GeminiUsageData, Error> {
-        let script = """
-        const replay = window.__usageBarReplay;
-        let response;
-        if (replay) {
-          const input = (typeof Request !== 'undefined' && replay.input instanceof Request) ? replay.input.clone() : replay.input;
-          response = await fetch(input, replay.init);
-        } else {
-          response = await fetch(queryURL, { credentials: 'include' });
-        }
-        return { status: response.status, body: await response.text() };
-        """
         do {
-            let raw = try await webView.callAsyncJavaScript(script, arguments: ["queryURL": url], contentWorld: .page)
-            guard let result = raw as? [String: Any],
-                  let status = (result["status"] as? NSNumber)?.intValue,
-                  let body = result["body"] as? String else {
-                return .failure(UsageError.decodingError)
+            var token = try await validAccessToken()
+            var (data, status) = try await requestQuota(token: token)
+            if status == 401 {
+                // Token revoked or Antigravity signed in again: start over from the keychain once
+                AppLog.trace(.api, "Antigravity quota returned 401; re-reading the sign-in")
+                resetSession()
+                token = try await validAccessToken()
+                (data, status) = try await requestQuota(token: token)
             }
-            if status == 401 || status == 403 { return .failure(GeminiFetchError.signedOut) }
-            guard status == 200 else { return .failure(UsageError.httpError(statusCode: status)) }
-            guard let info = GeminiUsageInfoResponse.extract(fromGraphQLBody: Data(body.utf8)) else {
-                return .failure(GeminiFetchError.usageUnavailable)
+            switch status {
+            case 200:
+                break
+            case 401:
+                throw GeminiFetchError.signedOut
+            case 403, 404:
+                AppLog.warning(.api, "Antigravity quota returned HTTP \(status)")
+                throw GeminiFetchError.usageUnavailable
+            default:
+                throw UsageError.httpError(statusCode: status)
             }
-            return .success(info.toGeminiUsageData())
+            guard let response = try? JSONDecoder().decode(AntigravityQuotaSummaryResponse.self, from: data),
+                  response.hasBuckets else {
+                AppLog.warning(.api, "Antigravity quota response had no buckets")
+                throw GeminiFetchError.usageUnavailable
+            }
+            return .success(response.toGeminiUsageData())
         } catch {
-            return .failure(UsageError.networkError)
+            return .failure(error)
         }
     }
 
-    private func loadUsagePage() async -> Result<GeminiUsageData, Error> {
-        resolvePending(.failure(UsageError.requestCancelled))
+    private func requestQuota(token: String) async throws -> (Data, Int) {
+        var request = URLRequest(url: Self.quotaURL)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch {
+            throw UsageError.networkError
+        }
+    }
 
-        let webView = self.webView ?? makeHiddenWebView()
-        self.webView = webView
+    // MARK: - Tokens
 
-        return await withCheckedContinuation { continuation in
-            pendingCapture = continuation
-            webView.load(URLRequest(url: Self.usagePageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: pageTimeout))
+    private func validAccessToken() async throws -> String {
+        if let accessToken, let accessTokenExpiry, accessTokenExpiry.timeIntervalSinceNow > 60 {
+            return accessToken
+        }
+        if credential == nil {
+            credential = await Task.detached { Self.readAntigravityCredential() }.value
+        }
+        guard let credential else {
+            AppLog.warning(.auth, "No Antigravity sign-in in the keychain")
+            throw GeminiFetchError.signedOut
+        }
+        if credential.hasUsableAccessToken, let stored = credential.accessToken {
+            accessToken = stored
+            accessTokenExpiry = credential.expiry
+            return stored
+        }
+        guard let refreshToken = credential.refreshToken else { throw GeminiFetchError.signedOut }
+        return try await refresh(refreshToken)
+    }
 
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                try? await Task.sleep(nanoseconds: UInt64(self.pageTimeout * 1_000_000_000))
-                guard self.pendingCapture != nil else { return }
-                // Distinguish "signed out" / "no usage data" from a slow network
-                if Self.isSignInURL(webView.url) {
-                    self.resolvePending(.failure(GeminiFetchError.signedOut))
-                } else if webView.url?.host == Self.usagePageURL.host {
-                    let identity = await Self.readIdentity(from: webView)
-                    self.resolvePending(.failure(identity == nil ? GeminiFetchError.signedOut : GeminiFetchError.usageUnavailable))
-                } else {
-                    self.resolvePending(.failure(GeminiFetchError.timedOut))
-                }
+    private func refresh(_ refreshToken: String) async throws -> String {
+        let candidates: [AntigravityOAuthClient]
+        if let client {
+            candidates = [client]
+        } else {
+            candidates = await Self.discoverClients()
+        }
+        guard !candidates.isEmpty else {
+            AppLog.warning(.auth, "Antigravity's OAuth client wasn't found; is Antigravity installed?")
+            throw GeminiFetchError.usageUnavailable
+        }
+
+        for candidate in candidates {
+            var request = URLRequest(url: Self.tokenURL)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            var form = URLComponents()
+            form.queryItems = [
+                URLQueryItem(name: "client_id", value: candidate.clientID),
+                URLQueryItem(name: "client_secret", value: candidate.clientSecret),
+                URLQueryItem(name: "refresh_token", value: refreshToken),
+                URLQueryItem(name: "grant_type", value: "refresh_token")
+            ]
+            // URLComponents leaves "+" unescaped, which form decoding reads as a space
+            request.httpBody = form.percentEncodedQuery?
+                .replacingOccurrences(of: "+", with: "%2B")
+                .data(using: .utf8)
+
+            let data: Data
+            let status: Int
+            do {
+                let (body, response) = try await session.data(for: request)
+                data = body
+                status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            } catch {
+                throw UsageError.networkError
             }
+
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            if status == 200, let token = json?["access_token"] as? String {
+                let expiresIn = (json?["expires_in"] as? NSNumber)?.doubleValue ?? 3600
+                client = candidate
+                accessToken = token
+                accessTokenExpiry = Date().addingTimeInterval(expiresIn)
+                AppLog.trace(.auth, "Antigravity access token refreshed")
+                return token
+            }
+            let code = json?["error"] as? String ?? "HTTP \(status)"
+            if code == "invalid_grant" {
+                // The refresh token itself is dead: Antigravity was signed out
+                AppLog.warning(.auth, "Antigravity sign-in was rejected (invalid_grant)")
+                client = candidate
+                throw GeminiFetchError.signedOut
+            }
+            // invalid_client / unauthorized_client: not the client that issued this token; try the next
         }
+        client = nil
+        AppLog.warning(.auth, "None of Antigravity's \(candidates.count) OAuth client pairings were accepted")
+        throw GeminiFetchError.usageUnavailable
     }
 
-    private func makeHiddenWebView() -> WKWebView {
-        let frame = NSRect(x: 0, y: 0, width: 1024, height: 768)
-        let webView = WKWebView(frame: frame, configuration: Self.makeConfiguration(messageHandler: self))
-        webView.customUserAgent = Self.safariUserAgent
-        webView.navigationDelegate = self
-
-        // WebKit throttles pages that aren't in a visible window, and the usage page's own
-        // scripts must run to issue the query. Host the view in a transparent window parked
-        // far off-screen so it counts as visible without ever being seen or clickable.
-        let window = hostWindow ?? {
-            let w = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: frame.width, height: frame.height),
-                             styleMask: [.borderless], backing: .buffered, defer: false)
-            w.isReleasedWhenClosed = false
-            w.alphaValue = 0
-            w.ignoresMouseEvents = true
-            w.hasShadow = false
-            w.collectionBehavior = [.transient, .ignoresCycle, .stationary]
-            return w
-        }()
-        window.contentView = webView
-        window.orderFrontRegardless()
-        hostWindow = window
-        return webView
-    }
-
-    private var hostWindow: NSWindow?
-
-    private func resolvePending(_ result: Result<GeminiUsageData, Error>) {
-        guard let continuation = pendingCapture else { return }
-        pendingCapture = nil
-        continuation.resume(returning: result)
+    /// Reads Antigravity's OAuth client(s) from its language server binary.
+    private static func discoverClients() async -> [AntigravityOAuthClient] {
+        guard let appURL = antigravityAppURL else { return [] }
+        let binary = appURL.appendingPathComponent("Contents/Resources/bin/language_server")
+        return await Task.detached(priority: .utility) {
+            guard let data = try? Data(contentsOf: binary, options: .alwaysMapped) else { return [] }
+            return AntigravityOAuthClient.candidates(in: data)
+        }.value
     }
 
     // MARK: - Mock
@@ -307,56 +397,11 @@ final class GeminiAPIService: NSObject {
         return GeminiUsageData(
             fiveHour: .init(percentage: settings.debugCodexPrimaryPercentage, resetsAt: Date().addingTimeInterval(2.5 * 3600)),
             weekly: .init(percentage: settings.debugCodexSecondaryPercentage, resetsAt: Date().addingTimeInterval(3.2 * 86400)),
-            subscriptionTier: "TIER1",
-            usesOverageCredits: false
+            thirdPartyFiveHour: .init(percentage: 12, resetsAt: Date().addingTimeInterval(1.5 * 3600)),
+            thirdPartyWeekly: .init(percentage: 4, resetsAt: Date().addingTimeInterval(5 * 86400))
         )
     }
     #endif
-}
-
-// MARK: - Script messages
-
-extension GeminiAPIService: WKScriptMessageHandler {
-    nonisolated func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any],
-              body["kind"] as? String == "usage",
-              let payload = body["body"] as? String else { return }
-        let url = body["url"] as? String
-        MainActor.assumeIsolated {
-            guard let info = GeminiUsageInfoResponse.extract(fromGraphQLBody: Data(payload.utf8)) else { return }
-            if let url { self.capturedQueryURL = url }
-            self.resolvePending(.success(info.toGeminiUsageData()))
-        }
-    }
-}
-
-// MARK: - Navigation
-
-extension GeminiAPIService: WKNavigationDelegate {
-    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        MainActor.assumeIsolated {
-            guard webView === self.webView, self.pendingCapture != nil else { return }
-            if Self.isSignInURL(webView.url) {
-                AppLog.warning(.auth, "Gemini usage page redirected to Google sign-in; session is gone")
-                self.resolvePending(.failure(GeminiFetchError.signedOut))
-            }
-        }
-    }
-
-    nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        MainActor.assumeIsolated { self.handleNavigationFailure(webView, error) }
-    }
-
-    nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        MainActor.assumeIsolated { self.handleNavigationFailure(webView, error) }
-    }
-
-    private func handleNavigationFailure(_ webView: WKWebView, _ error: Error) {
-        guard webView === self.webView else { return }
-        if (error as? URLError)?.code == .cancelled || (error as NSError).code == NSURLErrorCancelled { return }
-        AppLog.warning(.api, "Gemini usage page failed to load: \(error.localizedDescription)")
-        resolvePending(.failure(UsageError.networkError))
-    }
 }
 
 // MARK: - UsageProvider
@@ -365,21 +410,6 @@ extension GeminiAPIService: UsageProvider {
     var providerType: ProviderType { .gemini }
 
     func cancelAllRequests() {
-        // Fetches are single-flight and self-timing; nothing to cancel eagerly.
-    }
-}
-
-// MARK: - Weak message handler
-
-/// WKUserContentController retains its handlers; this breaks the cycle with long-lived owners.
-final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
-    private weak var target: WKScriptMessageHandler?
-
-    init(_ target: WKScriptMessageHandler) {
-        self.target = target
-    }
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        target?.userContentController(userContentController, didReceive: message)
+        // Fetches are single-flight and short; nothing to cancel eagerly.
     }
 }

@@ -942,7 +942,8 @@ final class GeminiDiagnosticRunner: DiagnosticRunner {
         if let account = settings.currentGeminiAccount {
             credentials["Google Account"] = SensitiveDataRedactor.redactEmail(account.organizationId)
         }
-        credentials["Auth Path"] = "Google web session (WebKit cookies)"
+        credentials["Auth Path"] = "Antigravity sign-in (login keychain) → aicode getUserQuotaSummary"
+        credentials["Antigravity"] = GeminiAPIService.antigravityAppURL == nil ? "not installed" : "installed (\(GeminiAPIService.antigravityVersion))"
 
         let start = Date()
         let result = await GeminiAPIService.shared.fetchUsageResult()
@@ -960,25 +961,21 @@ final class GeminiDiagnosticRunner: DiagnosticRunner {
             success = true
             errorType = nil
             errorDescription = nil
-            let tier = data.subscriptionTier.flatMap { GeminiUsageData.planName(forTier: $0) ?? $0 } ?? "unknown"
-            notes = "Plan: \(tier); 5-hour: \(data.fiveHour.map { "\(Int($0.percentage))%" } ?? "n/a"); weekly: \(data.weekly.map { "\(Int($0.percentage))%" } ?? "n/a")"
-            diagnosis = "Connection is working properly. The Gemini usage page returned usage data."
+            func pct(_ limit: GeminiUsageData.LimitData?) -> String { limit.map { "\(Int($0.percentage))%" } ?? "n/a" }
+            notes = "Gemini 5-hour: \(pct(data.fiveHour)); weekly: \(pct(data.weekly)); Claude/GPT 5-hour: \(pct(data.thirdPartyFiveHour)); weekly: \(pct(data.thirdPartyWeekly))"
+            diagnosis = "Connection is working properly. Antigravity's quota summary returned usage data."
         case .failure(let error):
             success = false
             errorDescription = error.localizedDescription
             switch error {
             case GeminiFetchError.signedOut:
                 errorType = .authenticationFailed
-                diagnosis = "The Google session inside UsageBar has ended."
-                suggestions = ["Sign in to Gemini again from Settings → Accounts."]
+                diagnosis = "No usable Antigravity sign-in: Antigravity isn't installed or signed in, UsageBar wasn't allowed to read its keychain item, or Google rejected the sign-in."
+                suggestions = ["Open Antigravity and sign in, then refresh.", "If macOS asked whether UsageBar may use the 'gemini' keychain item, choose Always Allow."]
             case GeminiFetchError.usageUnavailable:
                 errorType = .decodingError
-                diagnosis = "Signed in, but the Gemini usage page did not return usage data. The account may have no Google AI plan with usage limits, or Google changed the Gemini web app."
-                suggestions = ["Open gemini.google.com/usage in a browser to check that usage limits are shown for this account."]
-            case GeminiFetchError.timedOut:
-                errorType = .timeout
-                diagnosis = "The Gemini usage page did not finish loading in time."
-                suggestions = ["Check your network connection and try again."]
+                diagnosis = "Antigravity is signed in, but its quota couldn't be read. An Antigravity update may have changed its OAuth client or quota endpoint."
+                suggestions = ["Check that Antigravity's own quota panel shows usage.", "Update Antigravity and UsageBar."]
             case UsageError.noCredentials:
                 errorType = .invalidCredentials
                 diagnosis = "No Gemini account is configured."

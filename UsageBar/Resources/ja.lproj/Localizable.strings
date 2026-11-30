@@ -477,19 +477,19 @@
 
 /* Gemini */
 "usage.gemini_title" = "Gemini の使用量";
-"usage.gemini_relogin" = "再度サインイン";
+"usage.gemini_relogin" = "Antigravity を開く";
 "gemini_five_hour_limit" = "Gemini 5時間制限";
 "gemini_weekly_limit" = "Gemini 週間制限";
 "account.gemini_accounts" = "Gemini アカウント";
-"account.add_gemini_account" = "Gemini アカウントを追加";
+"account.add_gemini_account" = "Antigravity 経由で Gemini を接続";
 "account.gemini_current_account" = "現在の Gemini アカウント";
-"account.gemini_session_note" = "UsageBar 内で Google にサインインしています。アカウントを削除すると UsageBar は Google からサインアウトします。ブラウザには影響しません。";
-"menu.gemini_usage_page" = "Gemini 使用量ページ";
-"weblogin.gemini_window_title" = "Gemini にサインイン";
-"weblogin.gemini_waiting_for_login" = "Google AI プランを契約している Google アカウントでサインインしてください";
-"weblogin.gemini_verifying" = "Gemini の使用量を読み込んでいます…";
-"weblogin.gemini_no_usage" = "サインインしましたが、このアカウントには Gemini の使用量制限がありません。制限は Google AI Plus・Pro・Ultra プランで表示されます。";
-"gemini.error.signed_out" = "Google からサインアウトされました。Gemini の使用量を表示するには再度サインインしてください。";
-"gemini.error.unavailable" = "Gemini の使用量を読み取れませんでした。Google が Gemini ウェブアプリを変更した可能性があります。";
+"account.gemini_session_note" = "Gemini の使用量は Antigravity のサインイン情報から読み取ります。アカウントを削除すると UsageBar は読み取りを停止します。Antigravity はサインインしたままです。";
+"gemini.error.signed_out" = "Gemini の使用量を表示するには Antigravity にサインインしてください。";
+"gemini.error.unavailable" = "Antigravity から Gemini の使用量を読み取れませんでした。Antigravity のアップデートで仕様が変わった可能性があります。";
 "notification.gemini_session_expired_title" = "Gemini セッションの有効期限切れ";
-"notification.gemini_session_expired_body" = "Gemini の使用量の監視を続けるには、再度 Google にサインインしてください。";
+"notification.gemini_session_expired_body" = "Gemini の使用量の監視を続けるには、Antigravity に再度サインインしてください。";
+"account.gemini_connect_failed_title" = "Gemini を接続できませんでした";
+"antigravity_3p_five_hour_limit" = "Antigravity Claude/GPT 5時間制限";
+"antigravity_3p_weekly_limit" = "Antigravity Claude/GPT 週間制限";
+"detail_row.antigravity_3p_five_hour" = "Claude/GPT 5時間";
+"detail_row.antigravity_3p_weekly" = "Claude/GPT 週間";

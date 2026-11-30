@@ -226,6 +226,28 @@ final class NotificationManager: NSObject, ObservableObject {
             currentResetsAt: geminiUsageData.weekly?.resetsAt,
             previousResetsAt: previousData?.weekly?.resetsAt
         )
+        checkLimit(
+            provider: .gemini,
+            accountId: accountId,
+            limitId: LimitType.antigravityThirdPartyFiveHour.rawValue,
+            displayName: LimitType.antigravityThirdPartyFiveHour.displayName,
+            category: .fiveHour,
+            current: geminiUsageData.thirdPartyFiveHour?.percentage,
+            previous: previousData?.thirdPartyFiveHour?.percentage,
+            currentResetsAt: geminiUsageData.thirdPartyFiveHour?.resetsAt,
+            previousResetsAt: previousData?.thirdPartyFiveHour?.resetsAt
+        )
+        checkLimit(
+            provider: .gemini,
+            accountId: accountId,
+            limitId: LimitType.antigravityThirdPartyWeekly.rawValue,
+            displayName: LimitType.antigravityThirdPartyWeekly.displayName,
+            category: .weekly,
+            current: geminiUsageData.thirdPartyWeekly?.percentage,
+            previous: previousData?.thirdPartyWeekly?.percentage,
+            currentResetsAt: geminiUsageData.thirdPartyWeekly?.resetsAt,
+            previousResetsAt: previousData?.thirdPartyWeekly?.resetsAt
+        )
     }
 
     /// 用户调整阈值后调用：已经低于当前用量的阈值直接记为本周期已提醒，不补发通知

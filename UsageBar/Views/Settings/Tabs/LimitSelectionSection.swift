@@ -114,7 +114,7 @@ struct LimitSelectionSection: View {
 
     /// 判断是否只剩一个圆形图标
     private var hasOnlyOneCircularIcon: Bool {
-        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly]
+        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly]
         let selectedCircular = settings.customDisplayTypes.intersection(circularTypes)
         return selectedCircular.count == 1
     }
@@ -135,7 +135,7 @@ struct LimitSelectionSection: View {
         }
         #endif
 
-        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly]
+        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly]
 
         // 如果这是最后一个选中的圆形图标，则禁用
         if circularTypes.contains(limitType) {
@@ -229,6 +229,8 @@ struct LimitTypeCheckbox: View {
         case .codexExtraUsage: return Color(red: 245/255.0, green: 158/255.0, blue: 11/255.0)
         case .geminiFiveHour: return UsageColorScheme.geminiFiveHourColorSwiftUI(0, opacity: 1)
         case .geminiWeekly: return UsageColorScheme.geminiWeeklyColorSwiftUI(0, opacity: 1)
+        case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
+            return UsageColorScheme.antigravityThirdPartyColorSwiftUI(0, opacity: 1)
         }
     }
 }

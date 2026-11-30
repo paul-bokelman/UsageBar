@@ -21,7 +21,6 @@ enum L {
         static var about: String { localized("menu.about") }
         static var claudeStatus: String { localized("menu.claude_status") }
         static var codexStatus: String { localized("menu.codex_status") }
-        static var geminiUsagePage: String { localized("menu.gemini_usage_page") }
         static var coffee: String { localized("menu.coffee") }
         static var githubSponsor: String { localized("menu.github_sponsor") }
         static var quit: String { localized("menu.quit") }
@@ -57,6 +56,7 @@ enum L {
         static var addGeminiAccount: String { localized("account.add_gemini_account") }
         static var geminiCurrentAccount: String { localized("account.gemini_current_account") }
         static var geminiSessionNote: String { localized("account.gemini_session_note") }
+        static var geminiConnectFailedTitle: String { localized("account.gemini_connect_failed_title") }
     }
     
     // MARK: - Usage Detail View
@@ -284,6 +284,8 @@ enum L {
         static var codexExtraUsage: String { localized("codex_extra_usage") }
         static var geminiFiveHour: String { localized("gemini_five_hour_limit") }
         static var geminiWeekly: String { localized("gemini_weekly_limit") }
+        static var antigravityThirdPartyFiveHour: String { localized("antigravity_3p_five_hour_limit") }
+        static var antigravityThirdPartyWeekly: String { localized("antigravity_3p_weekly_limit") }
     }
 
     // MARK: - Detail Rows
@@ -293,6 +295,8 @@ enum L {
         static var opusWeekly: String { localized("detail_row.opus_weekly_limit") }
         static var sonnetWeekly: String { localized("detail_row.sonnet_weekly_limit") }
         static var extraUsage: String { localized("detail_row.extra_usage") }
+        static var antigravityThirdPartyFiveHour: String { localized("detail_row.antigravity_3p_five_hour") }
+        static var antigravityThirdPartyWeekly: String { localized("detail_row.antigravity_3p_weekly") }
         static var today: String { localized("usage_data.detail_today") }
 
         static func creditsBalance(_ balance: Double) -> String {
@@ -428,6 +432,8 @@ enum L {
         static var codexExtraUsage: String { localized("codex_extra_usage") }
         static var geminiFiveHour: String { localized("gemini_five_hour_limit") }
         static var geminiWeekly: String { localized("gemini_weekly_limit") }
+        static var antigravityThirdPartyFiveHour: String { localized("antigravity_3p_five_hour_limit") }
+        static var antigravityThirdPartyWeekly: String { localized("antigravity_3p_weekly_limit") }
     }
 
     // MARK: - Display Options (v2.0.0)
@@ -519,10 +525,6 @@ enum L {
         static var loading: String { localized("weblogin.loading") }
         static var waitingForLogin: String { localized("weblogin.waiting_for_login") }
         static var codexWaitingForLogin: String { localized("weblogin.codex_waiting_for_login") }
-        static var geminiWindowTitle: String { localized("weblogin.gemini_window_title") }
-        static var geminiWaitingForLogin: String { localized("weblogin.gemini_waiting_for_login") }
-        static var geminiVerifying: String { localized("weblogin.gemini_verifying") }
-        static var geminiNoUsage: String { localized("weblogin.gemini_no_usage") }
         static var validating: String { localized("weblogin.validating") }
         static func success(_ name: String) -> String {
             String(format: localized("weblogin.success"), name)

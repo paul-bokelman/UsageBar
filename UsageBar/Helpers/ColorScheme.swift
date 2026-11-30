@@ -356,6 +356,30 @@ enum UsageColorScheme {
         return isDarkMode(for: statusButton) ? baseColor.adjustedForDarkMode() : baseColor
     }
 
+    // MARK: - Antigravity Claude & GPT models (lime → green → olive; weekly uses the dashed circle)
+    // Shown in the Gemini column, so it needs a hue none of the other providers use.
+
+    private static func antigravityThirdPartyRGB(_ percentage: Double) -> (Double, Double, Double) {
+        if percentage < 70 { return (163, 230, 53) }       // #A3E635 lime
+        else if percentage < 90 { return (101, 163, 13) }  // #65A30D green
+        else { return (63, 98, 18) }                       // #3F6212 olive
+    }
+
+    static func antigravityThirdPartyColor(_ percentage: Double) -> NSColor {
+        let (r, g, b) = antigravityThirdPartyRGB(percentage)
+        return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
+    }
+
+    static func antigravityThirdPartyColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        let (r, g, b) = antigravityThirdPartyRGB(percentage)
+        return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
+    }
+
+    static func antigravityThirdPartyColorAdaptive(_ percentage: Double, for statusButton: NSStatusBarButton? = nil) -> NSColor {
+        let baseColor = antigravityThirdPartyColor(percentage)
+        return isDarkMode(for: statusButton) ? baseColor.adjustedForDarkMode() : baseColor
+    }
+
     /// Gemini brand accent for headers and icons (the blue → violet → rose sparkle gradient).
     static let geminiBrandGradient: [Color] = [
         Color(red: 71/255.0, green: 150/255.0, blue: 227/255.0),   // #4796E3

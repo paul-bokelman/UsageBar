@@ -311,6 +311,10 @@ struct UnifiedLimitRow: View {
             return data?.sonnetModelName ?? L.DetailRow.sonnetWeekly
         case .extraUsage, .codexExtraUsage:
             return L.DetailRow.extraUsage
+        case .antigravityThirdPartyFiveHour:
+            return L.DetailRow.antigravityThirdPartyFiveHour
+        case .antigravityThirdPartyWeekly:
+            return L.DetailRow.antigravityThirdPartyWeekly
         }
     }
 
@@ -339,6 +343,8 @@ struct UnifiedLimitRow: View {
             return UsageColorScheme.geminiFiveHourColorSwiftUI(0, opacity: 1)
         case .geminiWeekly:
             return UsageColorScheme.geminiWeeklyColorSwiftUI(0, opacity: 1)
+        case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
+            return UsageColorScheme.antigravityThirdPartyColorSwiftUI(0, opacity: 1)
         }
     }
 
@@ -364,6 +370,8 @@ struct UnifiedLimitRow: View {
         case .codexExtraUsage: return codexData?.extraUsage?.percentage
         case .geminiFiveHour: return geminiData?.fiveHour?.percentage
         case .geminiWeekly:   return geminiData?.weekly?.percentage
+        case .antigravityThirdPartyFiveHour: return geminiData?.thirdPartyFiveHour?.percentage
+        case .antigravityThirdPartyWeekly:   return geminiData?.thirdPartyWeekly?.percentage
         }
     }
 
@@ -412,6 +420,14 @@ struct UnifiedLimitRow: View {
 
         case .geminiWeekly:
             guard let limitData = geminiData?.weekly?.asUsageLimitData() else { return "-" }
+            return showRemainingMode ? limitData.formattedCompactRemainingWithMinutes : limitData.formattedCompactResetDateWithMinutes
+
+        case .antigravityThirdPartyFiveHour:
+            guard let limitData = geminiData?.thirdPartyFiveHour?.asUsageLimitData() else { return "-" }
+            return showRemainingMode ? limitData.formattedCompactRemaining : detailCompactResetTime(limitData)
+
+        case .antigravityThirdPartyWeekly:
+            guard let limitData = geminiData?.thirdPartyWeekly?.asUsageLimitData() else { return "-" }
             return showRemainingMode ? limitData.formattedCompactRemainingWithMinutes : limitData.formattedCompactResetDateWithMinutes
         }
     }

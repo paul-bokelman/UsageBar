@@ -93,6 +93,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             showWelcomeWindow()
         } else {
             menuBarManager.startRefreshing()
+            // Gemini usage comes from Antigravity's sign-in; pick it up without a setup step
+            GeminiAPIService.shared.autoConnectIfNeeded()
         }
 
         // 使用 Combine 订阅通知，自动管理生命周期

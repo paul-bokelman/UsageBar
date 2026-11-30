@@ -477,19 +477,19 @@
 
 /* Gemini */
 "usage.gemini_title" = "Gemini 사용량";
-"usage.gemini_relogin" = "다시 로그인";
+"usage.gemini_relogin" = "Antigravity 열기";
 "gemini_five_hour_limit" = "Gemini 5시간 제한";
 "gemini_weekly_limit" = "Gemini 주간 제한";
 "account.gemini_accounts" = "Gemini 계정";
-"account.add_gemini_account" = "Gemini 계정 추가";
+"account.add_gemini_account" = "Antigravity를 통해 Gemini 연결";
 "account.gemini_current_account" = "현재 Gemini 계정";
-"account.gemini_session_note" = "UsageBar 안에서 Google에 로그인되어 있습니다. 계정을 제거하면 UsageBar가 Google에서 로그아웃되며 브라우저에는 영향이 없습니다.";
-"menu.gemini_usage_page" = "Gemini 사용량 페이지";
-"weblogin.gemini_window_title" = "Gemini에 로그인";
-"weblogin.gemini_waiting_for_login" = "Google AI 요금제가 있는 Google 계정으로 로그인하세요";
-"weblogin.gemini_verifying" = "Gemini 사용량을 읽는 중…";
-"weblogin.gemini_no_usage" = "로그인했지만 이 계정에는 Gemini 사용량 제한이 없습니다. 사용량 제한은 Google AI Plus, Pro, Ultra 요금제에 표시됩니다.";
-"gemini.error.signed_out" = "Google에서 로그아웃되었습니다. Gemini 사용량을 보려면 다시 로그인하세요.";
-"gemini.error.unavailable" = "Gemini 사용량을 읽을 수 없습니다. Google이 Gemini 웹 앱을 변경했을 수 있습니다.";
+"account.gemini_session_note" = "Gemini 사용량은 Antigravity 로그인 정보로 읽어 옵니다. 계정을 제거하면 UsageBar가 더 이상 읽지 않으며, Antigravity는 로그인 상태로 유지됩니다.";
+"gemini.error.signed_out" = "Gemini 사용량을 보려면 Antigravity에 로그인하세요.";
+"gemini.error.unavailable" = "Antigravity에서 Gemini 사용량을 읽을 수 없습니다. Antigravity 업데이트로 동작 방식이 바뀌었을 수 있습니다.";
 "notification.gemini_session_expired_title" = "Gemini 세션 만료";
-"notification.gemini_session_expired_body" = "Gemini 사용량을 계속 모니터링하려면 Google에 다시 로그인하세요.";
+"notification.gemini_session_expired_body" = "Gemini 사용량을 계속 모니터링하려면 Antigravity에 다시 로그인하세요.";
+"account.gemini_connect_failed_title" = "Gemini를 연결할 수 없습니다";
+"antigravity_3p_five_hour_limit" = "Antigravity Claude/GPT 5시간 제한";
+"antigravity_3p_weekly_limit" = "Antigravity Claude/GPT 주간 제한";
+"detail_row.antigravity_3p_five_hour" = "Claude/GPT 5시간";
+"detail_row.antigravity_3p_weekly" = "Claude/GPT 주간";

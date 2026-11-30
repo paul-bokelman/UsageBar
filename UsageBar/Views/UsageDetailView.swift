@@ -74,7 +74,6 @@ struct UsageDetailView: View {
         case codexRelogin
         case refreshGemini
         case geminiRelogin
-        case geminiUsagePage
     }
     
     // 用于动画的状态（改为从外部传入，避免每次重建视图时重置）
@@ -605,11 +604,6 @@ struct UsageDetailView: View {
                         Label(L.Menu.claudeStatus, systemImage: "safari")
                     }
                 }
-                if !UserSettings.shared.geminiAccounts.isEmpty {
-                    Button(action: { onMenuAction?(.geminiUsagePage) }) {
-                        Label(L.Menu.geminiUsagePage, systemImage: "sparkle")
-                    }
-                }
                 if !UserSettings.shared.codexAccounts.isEmpty {
                     Button(action: { onMenuAction?(.codexStatus) }) {
                         Label(L.Menu.codexStatus, systemImage: "safari.fill")
@@ -673,17 +667,6 @@ struct UsageDetailView: View {
                 // 重置预告放在标题行：高度固定，出现/消失都不挤动下方图表，圆环与线性图共用同一位置
                 if provider == .codex, let announcement = codexResetAnnouncement {
                     CodexResetAnnouncementBadge(announcement: announcement)
-                }
-
-                if provider == .gemini, let tier = geminiUsageData?.subscriptionTier,
-                   let plan = GeminiUsageData.planName(forTier: tier) {
-                    Text(plan.replacingOccurrences(of: "Google AI ", with: ""))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.gray.opacity(0.15)))
-                        .help(plan)
                 }
             }
             // 高于 Spacer：放得下时整组不被 Spacer 分走宽度
@@ -846,7 +829,7 @@ struct UsageDetailView: View {
 
                 if geminiErrorRequiresAuthAction {
                     Button(action: { onMenuAction?(.geminiRelogin) }) {
-                        Label(L.Usage.geminiRelogin, systemImage: "arrow.counterclockwise.circle.fill")
+                        Label(L.Usage.geminiRelogin, systemImage: "arrow.up.forward.app.fill")
                             .padding(.horizontal, 20)
                             .padding(.vertical, 8)
                             .background(Color.blue)
