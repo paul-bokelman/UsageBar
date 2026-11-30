@@ -11,16 +11,6 @@ import Foundation
 /// Typed accessors for Localizable.strings (English only).
 enum L {
     
-    // MARK: - Menu Items
-    enum Menu {
-        static var settings: String { localized("menu.settings") }
-        static var accounts: String { localized("menu.accounts") }
-        static var claudeStatus: String { localized("menu.claude_status") }
-        static var codexStatus: String { localized("menu.codex_status") }
-        static var quit: String { localized("menu.quit") }
-        static var account: String { localized("menu.account") }
-        static var accountPrefix: String { localized("menu.account_prefix") }
-    }
 
     // MARK: - Account Management
     enum Account {

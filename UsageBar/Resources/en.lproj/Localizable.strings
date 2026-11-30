@@ -7,13 +7,6 @@
 */
 
 // MARK: - Menu Items
-"menu.settings" = "Settings";
-"menu.accounts" = "Accounts";
-"menu.claude_status" = "Claude Status";
-"menu.codex_status" = "OpenAI Status";
-"menu.quit" = "Quit UsageBar";
-"menu.account" = "Account";
-"menu.account_prefix" = "Account:";
 
 // MARK: - Usage Detail View
 "usage.title" = "Claude Usage";

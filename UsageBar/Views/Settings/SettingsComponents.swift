@@ -34,56 +34,27 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var title: String { provider?.displayName ?? "General" }
 
+    /// Toolbar tab image
+    var image: NSImage {
+        if let provider { return ImageHelper.providerMark(provider, size: 24) }
+        return NSImage(systemSymbolName: "gearshape", accessibilityDescription: title) ?? NSImage()
+    }
+
     /// UserDefaults key of the last pane viewed; the window reopens on it
     static let storageKey = "settingsPane"
 }
 
 // MARK: - Icons
 
-/// A pane's icon in the System Settings idiom: a filled, rounded square
-struct PaneIcon: View {
-    let pane: SettingsPane
-    var size: CGFloat = 20
-
-    var body: some View {
-        if let provider = pane.provider {
-            ProviderLogo(provider: provider, size: size)
-        } else {
-            Image(systemName: "gearshape.fill")
-                .font(.system(size: size * 0.6, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: size, height: size)
-                .background(Color.gray.gradient, in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
-        }
-    }
-}
-
-/// Provider brand mark on a rounded square, from sidebar size up to the pane header
+/// Provider brand mark on its rounded square, from toolbar size up to the pane header
 struct ProviderLogo: View {
     let provider: ProviderType
     var size: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-        Group {
-            switch provider {
-            case .claude:
-                Image(nsImage: NSImage(named: "AppIcon") ?? NSImage())
-                    .resizable()
-            case .codex:
-                Image("CodexIcon")
-                    .resizable()
-                    .scaleEffect(1.04)
-            case .gemini:
-                Image(nsImage: ImageHelper.createGeminiIcon(size: size * 0.66, isTemplate: false))
-                    .resizable()
-                    .padding(size * 0.17)
-                    .background(.white)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(.black.opacity(0.08), lineWidth: 0.5))
+        Image(nsImage: ImageHelper.providerMark(provider, size: size))
+            .resizable()
+            .frame(width: size, height: size)
     }
 }
 

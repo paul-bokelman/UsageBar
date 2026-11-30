@@ -13,13 +13,15 @@ All notable changes to UsageBar are documented here. The format follows
 - The popover and menu bar icon now support any number of providers (one column / icon group per configured provider) instead of exactly Claude + Codex.
 
 ### Changed
-- **Settings redesigned as a System Settings-style window**: a sidebar with General plus one pane per provider, grouped forms, and changes that apply instantly.
+- **Settings redesigned**: native toolbar tabs (General plus one per provider) that resize the window to each pane, grouped forms, and changes that apply instantly.
   - General: a live menu bar preview, thumbnail pickers that render the real icon in each style and content option, a size slider, popover graph thumbnails, one Refresh menu (Automatically or a fixed interval), Open at Login, and Restore Defaults.
   - Each provider pane: brand header with the signed-in account, a switch per limit with its live glyph and percentage, and account rows (switch, rename inline, copy organization ID, remove, add).
 - Limit visibility is now a per-limit switch instead of the smart/custom display modes. Every limit with data shows unless switched off, so new providers need no setup. Existing custom selections migrate. "Include hidden limits" replaces "custom display applies to menu bar only". Custom mode's 0% placeholder icons are gone.
 - Minimum macOS is now 26.
 - Builds are signed with the Apple Development identity instead of ad hoc, so keychain "Always Allow" survives reinstalls.
 - Launching the app again while it runs opens Settings.
+- New hand-drawn artwork, drawn in code: the app icon is an inked gauge on paper, and Claude, Codex and Gemini get felt-tip marks (colored badges, plus bare glyphs for the monochrome menu bar).
+- The popover's ••• menu is now a gear that opens Settings. Quit moved to General. The right-click menu, its account switchers and the status-page links are gone; accounts switch in each provider's tab.
 
 ### Removed
 - The app appearance override (light/dark) and the 12/24-hour override; both follow the system.

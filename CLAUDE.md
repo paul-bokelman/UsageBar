@@ -19,8 +19,10 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
   split out into `AccountStore`/`SmartRefreshPolicy`/`LaunchAtLoginManager`/`AppearanceManager`
 - `Helpers/DataRefreshManager.swift`: scheduled refresh, sleep/wake pausing, Codex's three-tier token refresh chain,
   reset verification. The popover (`UsageDetailView`) observes it directly
-- `Views/Settings/`: System Settings-style window (sidebar of panes: General + one per provider). Grouped `Form`s,
-  thumbnail pickers that render the real menu bar icon via `MenuBarIconRenderer.overrides`
+- `Views/Settings/`: Settings window with native toolbar tabs (`NSTabViewController`, General + one per provider),
+  each a grouped `Form`; thumbnail pickers render the real menu bar icon via `MenuBarIconRenderer.overrides`
+- `Helpers/BrandArt.swift`: hand-drawn app icon and provider marks, drawn in code. After changing the app icon run
+  `scripts/make-app-icon.swift` (usage in its header) to regenerate `AppIcon.appiconset`
 - Strings: settings views use SwiftUI string literals; older code uses `L.xxx` accessors (`Helpers/LocalizationHelper.swift`) → `Resources/en.lproj/Localizable.strings`. English only
 - `Tests/`: SwiftPM test target, only covers pure-function files listed in `Package.swift`'s sources
 

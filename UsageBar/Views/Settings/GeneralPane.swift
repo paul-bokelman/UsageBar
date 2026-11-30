@@ -105,6 +105,8 @@ struct GeneralPane: View {
             }
 
             HStack {
+                Button("Quit UsageBar") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q")
                 Spacer()
                 Button("Restore Defaults…") { confirmingReset = true }
             }

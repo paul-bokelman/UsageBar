@@ -26,126 +26,23 @@ enum ImageHelper {
         return image
     }
 
-    // MARK: - App Icon
+    // MARK: - Provider Marks
 
-    /// 创建应用图标（非模板模式），同尺寸返回缓存的同一实例
-    /// - Parameter size: 图标大小
-    /// - Returns: 指定大小的应用图标，如果无法加载则返回 nil
-    static func createAppIcon(size: CGFloat) -> NSImage? {
-        cachedIcon(key: "AppIcon-\(size)") {
-            guard let appIcon = NSImage(named: "AppIcon") else { return nil }
-            guard let iconCopy = appIcon.copy() as? NSImage else { return nil }
-            iconCopy.isTemplate = false
-            iconCopy.size = NSSize(width: size, height: size)
-            return iconCopy
-        }
+    /// A provider's hand-drawn mark (see BrandArt). Colored marks sit on their rounded square;
+    /// template marks are the bare glyph for the monochrome menu bar.
+    static func providerMark(_ provider: ProviderType, size: CGFloat, template: Bool = false) -> NSImage {
+        cachedIcon(key: "\(provider.rawValue)-\(size)-t\(template)") {
+            BrandArt.markImage(BrandArt.Mark(provider), size: size, template: template)
+        }!
     }
-
-    // MARK: - Codex Icon
-
-    /// 同尺寸返回缓存的同一实例，原因见 `iconCache`。
-    /// lockFocus 按当时主屏倍率出位图，倍率也进 key，1x/Retina 屏之间切换时重新生成
-    static func createCodexIcon(size: CGFloat) -> NSImage? {
-        createSquareIcon(named: "CodexIcon", size: size, isTemplate: false, sourceInset: 2)
-    }
-
-    /// 从资源中创建正方形图标。部分透明 PNG 的边缘 RGB 不是透明白，
-    /// 直接缩放时会被 AppKit 采样成细暗线，因此这里先居中裁方并略微内收。
-    /// Cached per name/size/template/inset and screen scale (lockFocus rasterizes at the main
-    /// screen's scale); resampling the large source PNGs on every menu bar redraw was wasteful.
-    static func createSquareIcon(named name: String, size: CGFloat, isTemplate: Bool, sourceInset: CGFloat = 0) -> NSImage? {
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
-        return cachedIcon(key: "\(name)-\(size)-t\(isTemplate)-i\(sourceInset)@\(scale)x") {
-            renderSquareIcon(named: name, size: size, isTemplate: isTemplate, sourceInset: sourceInset)
-        }
-    }
-
-    private static func renderSquareIcon(named name: String, size: CGFloat, isTemplate: Bool, sourceInset: CGFloat) -> NSImage? {
-        guard let source = NSImage(named: name) else { return nil }
-        let targetSize = NSSize(width: size, height: size)
-        let image = NSImage(size: targetSize)
-
-        image.lockFocus()
-        NSColor.clear.setFill()
-        NSRect(origin: .zero, size: targetSize).fill()
-
-        let sourceSize = source.size
-        let side = min(sourceSize.width, sourceSize.height) - sourceInset * 2
-        let cropRect = NSRect(
-            x: (sourceSize.width - side) / 2,
-            y: (sourceSize.height - side) / 2,
-            width: side,
-            height: side
-        )
-
-        NSGraphicsContext.current?.imageInterpolation = .high
-        source.draw(
-            in: NSRect(origin: .zero, size: targetSize),
-            from: cropRect,
-            operation: .sourceOver,
-            fraction: 1.0,
-            respectFlipped: false,
-            hints: [.interpolation: NSNumber(value: NSImageInterpolation.high.rawValue)]
-        )
-        image.unlockFocus()
-        image.isTemplate = isTemplate
-        return image
-    }
-
 }
 
-// MARK: - Gemini mark
-
-extension ImageHelper {
-    /// The four-point sparkle path in a unit square (0...1), concave sides like Gemini's mark.
-    static func geminiSparklePath(in rect: NSRect) -> NSBezierPath {
-        let cx = rect.midX, cy = rect.midY
-        let rx = rect.width / 2, ry = rect.height / 2
-        let top = NSPoint(x: cx, y: cy + ry)
-        let right = NSPoint(x: cx + rx, y: cy)
-        let bottom = NSPoint(x: cx, y: cy - ry)
-        let left = NSPoint(x: cx - rx, y: cy)
-        let center = NSPoint(x: cx, y: cy)
-        // Control points pulled toward the centre give the pinched, curved sides
-        let pull: CGFloat = 0.08
-        func toward(_ a: NSPoint) -> NSPoint {
-            NSPoint(x: center.x + (a.x - center.x) * pull, y: center.y + (a.y - center.y) * pull)
+extension BrandArt.Mark {
+    init(_ provider: ProviderType) {
+        switch provider {
+        case .claude: self = .claude
+        case .codex: self = .codex
+        case .gemini: self = .gemini
         }
-        let path = NSBezierPath()
-        path.move(to: top)
-        path.curve(to: right, controlPoint1: toward(top), controlPoint2: toward(right))
-        path.curve(to: bottom, controlPoint1: toward(right), controlPoint2: toward(bottom))
-        path.curve(to: left, controlPoint1: toward(bottom), controlPoint2: toward(left))
-        path.curve(to: top, controlPoint1: toward(left), controlPoint2: toward(top))
-        path.close()
-        return path
-    }
-
-    /// Gemini brand icon drawn in code (no bundled asset). Template mode draws a solid sparkle.
-    /// Cached so SwiftUI sees the same instance across renders (see `iconCache`).
-    static func createGeminiIcon(size: CGFloat, isTemplate: Bool) -> NSImage {
-        cachedIcon(key: "Gemini-\(size)-t\(isTemplate)") { renderGeminiIcon(size: size, isTemplate: isTemplate) }!
-    }
-
-    private static func renderGeminiIcon(size: CGFloat, isTemplate: Bool) -> NSImage {
-        let targetSize = NSSize(width: size, height: size)
-        let image = NSImage(size: targetSize, flipped: false) { rect in
-            let inset = rect.insetBy(dx: rect.width * 0.06, dy: rect.height * 0.06)
-            let path = geminiSparklePath(in: inset)
-            if isTemplate {
-                NSColor.black.setFill()
-                path.fill()
-            } else {
-                let gradient = NSGradient(colors: [
-                    NSColor(red: 71/255.0, green: 150/255.0, blue: 227/255.0, alpha: 1),
-                    NSColor(red: 145/255.0, green: 119/255.0, blue: 199/255.0, alpha: 1),
-                    NSColor(red: 202/255.0, green: 102/255.0, blue: 115/255.0, alpha: 1)
-                ])
-                gradient?.draw(in: path, angle: -45)
-            }
-            return true
-        }
-        image.isTemplate = isTemplate
-        return image
     }
 }

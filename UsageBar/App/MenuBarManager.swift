@@ -38,6 +38,7 @@ final class MenuBarManager {
     private let dataManager = DataRefreshManager()
     /// 设置窗口
     private var settingsWindow: NSWindow?
+    private var settingsTabs: SettingsTabsController?
     private let settings = UserSettings.shared
     /// Combine 订阅集合
     private var cancellables = Set<AnyCancellable>()
@@ -71,52 +72,11 @@ final class MenuBarManager {
         .store(in: &cancellables)
     }
 
-    /// 处理菜单栏图标点击事件
-    /// 左键切换弹出窗口，右键显示菜单
+    /// Either button toggles the popover
     @objc private func handleClick(_ sender: NSStatusBarButton) {
-        guard let event = NSApp.currentEvent else {
-            // 如果无法获取当前事件，默认作为左键点击处理
-            togglePopover()
-            return
-        }
-
-        if event.type == .rightMouseUp {
-            showMenu()
-        } else {
-            togglePopover()
-        }
+        togglePopover()
     }
 
-    /// 显示右键菜单
-    private func showMenu() {
-        let menu = ui.createStandardMenu(target: self)
-        ui.statusItem.menu = menu
-        ui.statusItem.button?.performClick(nil)
-        ui.statusItem.menu = nil
-    }
-    
-    
-    // MARK: - Menu Actions
-    
-    @objc func openClaudeStatus() {
-        if let url = URL(string: "https://status.claude.com") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    @objc func openCodexStatus() {
-        if let url = URL(string: "https://status.openai.com/") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-
-    @objc func quitApp() {
-        NSApplication.shared.terminate(nil)
-    }
-    
-    /// 处理菜单操作
-    /// 关闭弹出窗口并执行相应的操作
     private func handleMenuAction(_ action: UsageDetailView.MenuAction) {
         switch action {
         case .refresh:
@@ -133,20 +93,12 @@ final class MenuBarManager {
         case .settings:
             closePopover()
             openSettingsWindow()
-        case .accounts:
+        case .account(let provider):
             closePopover()
-            openSettingsWindow(pane: .claude)
-        case .claudeStatus:
-            closePopover()
-            openClaudeStatus()
-        case .codexStatus:
-            closePopover()
-            openCodexStatus()
+            openSettingsWindow(pane: SettingsPane(provider: provider))
         case .codexRelogin:
             closePopover()
             WebLoginWindowManager.shared.showCodexLoginWindow()
-        case .quit:
-            quitApp()
         }
     }
 
@@ -269,57 +221,19 @@ final class MenuBarManager {
     
     // MARK: - Settings Window
     
-    @objc func openSettings() {
-        openSettingsWindow()
-    }
-
-    @objc func openAccounts() {
-        openSettingsWindow(pane: .claude)
-    }
-
-    /// 切换账户
-    /// - Parameter sender: 发送菜单项，representedObject 包含 Account 对象
-    @objc func switchAccount(_ sender: NSMenuItem) {
-        guard let account = sender.representedObject as? Account else {
-            AppLog.error(.menuBar, "Account switch failed: the account details could not be read")
-            return
-        }
-
-        settings.switchToAccount(account)
-    }
-
-    /// 切换 Codex 账户
-    @objc func switchCodexAccount(_ sender: NSMenuItem) {
-        guard let account = sender.representedObject as? Account else { return }
-        settings.switchToCodexAccount(account)
-    }
-
-    /// 设置窗口的内容尺寸，与 SettingsView 的 .frame 保持一致
     /// Opens Settings on `pane`, or on the pane viewed last when nil.
     /// An accessory app has no Dock icon or app menu, so it turns regular while the window is open.
     func openSettingsWindow(pane: SettingsPane? = nil) {
-        if let pane {
-            UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.storageKey)
-        }
-
         if settingsWindow == nil {
             NSApp.setActivationPolicy(.regular)
 
-            let hostingController = NSHostingController(rootView: SettingsView(data: dataManager, button: ui.statusItem.button))
-            hostingController.sceneBridgingOptions = [.title, .toolbars]
-            hostingController.sizingOptions = []
-
-            let window = NSWindow(contentViewController: hostingController)
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.toolbarStyle = .unified
-            window.titlebarSeparatorStyle = .automatic
+            let tabs = SettingsTabsController(data: dataManager, button: ui.statusItem.button)
+            let window = NSWindow(contentViewController: tabs)
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
             window.collectionBehavior.insert(.moveToActiveSpace)
             window.isReleasedWhenClosed = false
-            // Fixed width like System Settings; height can grow for long panes
-            window.setContentSize(SettingsWindow.size)
-            window.contentMinSize = NSSize(width: SettingsWindow.size.width, height: SettingsWindow.minHeight)
-            window.contentMaxSize = NSSize(width: SettingsWindow.size.width, height: .greatestFiniteMagnitude)
-            window.center()
+            settingsTabs = tabs
             settingsWindow = window
 
             let closeObserver = NotificationCenter.default.addObserver(
@@ -330,6 +244,7 @@ final class MenuBarManager {
                 guard let self else { return }
                 NSApp.setActivationPolicy(.accessory)
                 self.settingsWindow = nil
+                self.settingsTabs = nil
                 self.settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
                 self.settingsWindowObservers.removeAll()
                 if self.settings.hasAnyValidCredentials
@@ -353,6 +268,11 @@ final class MenuBarManager {
             settingsWindowObservers = [closeObserver, keyObserver]
         }
 
+        let stored = UserDefaults.standard.string(forKey: SettingsPane.storageKey).flatMap(SettingsPane.init(rawValue:))
+        settingsTabs?.select(pane ?? stored ?? .general)
+        if let window = settingsWindow, !window.isVisible {
+            window.center()
+        }
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
 

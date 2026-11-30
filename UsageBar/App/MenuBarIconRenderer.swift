@@ -245,16 +245,7 @@ class MenuBarIconRenderer {
 
     /// 创建 Provider 品牌图标（用于多 Provider 模式下的视觉分组）
     private func createProviderBrandIcon(_ provider: ProviderType, isMonochrome: Bool, size: CGFloat = 14) -> NSImage? {
-        switch provider {
-        case .claude:
-            let iconName = isMonochrome ? "AppIconReverse" : "AppIcon"
-            return ImageHelper.createSquareIcon(named: iconName, size: size, isTemplate: isMonochrome)
-        case .codex:
-            let iconName = isMonochrome ? "CodexIconReverse" : "CodexIcon"
-            return ImageHelper.createSquareIcon(named: iconName, size: size, isTemplate: isMonochrome, sourceInset: isMonochrome ? 0 : 2)
-        case .gemini:
-            return ImageHelper.createGeminiIcon(size: size, isTemplate: isMonochrome)
-        }
+        ImageHelper.providerMark(provider, size: size, template: isMonochrome)
     }
 
     // MARK: - Icon Drawing - Colored Mode (彩色模式)

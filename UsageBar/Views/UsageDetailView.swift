@@ -56,10 +56,8 @@ struct UsageDetailView: View {
     /// 菜单操作类型
     enum MenuAction {
         case settings
-        case accounts
-        case claudeStatus
-        case codexStatus
-        case quit
+        /// Settings, on that provider's tab
+        case account(ProviderType)
         case refresh
         case refreshClaude
         case refreshCodex
@@ -236,7 +234,7 @@ struct UsageDetailView: View {
                     // 如果是认证信息错误，显示设置按钮
                     if errorRequiresAuthAction {
                         Button(action: {
-                            onMenuAction?(.accounts)
+                            onMenuAction?(.account(.claude))
                         }) {
                             Label(L.Usage.goToSettings, systemImage: "key.fill")
                                 .padding(.horizontal, 16)
@@ -480,20 +478,7 @@ struct UsageDetailView: View {
 
     // MARK: - Header Buttons
 
-    /// 三点菜单按钮的外观
-    ///
-    /// - Parameter rotated: 是否套用那个 90 度旋转。真实的 `Menu` 由 AppKit 绘制，
-    ///   会忽略 label 上的旋转，界面上看到的始终是横向的三个点；文档配图用的静态
-    ///   替身要显式不转，否则渲染出来会变成竖向的，和实际界面对不上
-    private var menuButtonLabel: some View {
-        Image(systemName: "ellipsis")
-            .font(.system(size: 14))
-            .foregroundColor(.secondary)
-            .rotationEffect(.degrees(90))
-            .frame(width: 20, height: 20)
-    }
-
-    /// 刷新按钮 + 三点菜单按钮（共用于单列和双列头部）
+    /// Refresh and Settings buttons (shared by the single- and multi-column headers)
     @ViewBuilder
     private var refreshAndMenuButtons: some View {
         Button(action: { onMenuAction?(.refresh) }) {
@@ -508,76 +493,15 @@ struct UsageDetailView: View {
         .disabled(!refreshState.canRefresh || refreshState.isRefreshing)
         .focusable(false)
 
-        ZStack(alignment: .topTrailing) {
-            Menu {
-                if UserSettings.shared.accounts.count > 1 {
-                    Menu {
-                        ForEach(UserSettings.shared.accounts) { account in
-                            Button(action: { UserSettings.shared.switchToAccount(account) }) {
-                                HStack {
-                                    Text(account.displayName)
-                                    if account.id == UserSettings.shared.currentAccountId {
-                                        Spacer(); Image(systemName: "checkmark")
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        let name = UserSettings.shared.currentAccountName ?? L.Menu.account
-                        Label("\(L.Menu.accountPrefix) \(name)", systemImage: "person.2")
-                    }
-                    Divider()
-                }
-
-                if UserSettings.shared.codexAccounts.count > 1 {
-                    Menu {
-                        ForEach(UserSettings.shared.codexAccounts) { account in
-                            Button(action: { UserSettings.shared.switchToCodexAccount(account) }) {
-                                HStack {
-                                    Text(account.displayName)
-                                    if account.id == UserSettings.shared.currentCodexAccountId {
-                                        Spacer(); Image(systemName: "checkmark")
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        let name = UserSettings.shared.currentCodexAccount?.displayName ?? "Codex"
-                        Label("Codex: \(name)", systemImage: "person.2.fill")
-                    }
-                    Divider()
-                }
-
-                Button(action: { onMenuAction?(.settings) }) {
-                    Label(L.Menu.settings, systemImage: "gearshape")
-                }
-                Button(action: { onMenuAction?(.accounts) }) {
-                    Label(L.Menu.accounts, systemImage: "key")
-                }
-                Divider()
-                if !UserSettings.shared.accounts.isEmpty {
-                    Button(action: { onMenuAction?(.claudeStatus) }) {
-                        Label(L.Menu.claudeStatus, systemImage: "safari")
-                    }
-                }
-                if !UserSettings.shared.codexAccounts.isEmpty {
-                    Button(action: { onMenuAction?(.codexStatus) }) {
-                        Label(L.Menu.codexStatus, systemImage: "safari.fill")
-                    }
-                }
-                Divider()
-                Button(action: { onMenuAction?(.quit) }) {
-                    Label(L.Menu.quit, systemImage: "power")
-                }
-            } label: {
-                menuButtonLabel
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .buttonStyle(.plain)
-            .focusable(false)
+        Button(action: { onMenuAction?(.settings) }) {
+            Image(systemName: "gearshape")
+                .font(.system(size: 14))
+                .foregroundColor(.secondary)
+                .frame(width: 20, height: 20)
         }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help("Settings")
     }
 
     @ViewBuilder
@@ -585,24 +509,9 @@ struct UsageDetailView: View {
         let headerIconSize: CGFloat = 18
         let headerRowHeight: CGFloat = 20
         HStack {
-            if provider == .claude {
-                if let icon = ImageHelper.createAppIcon(size: headerIconSize) {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .frame(width: headerIconSize, height: headerIconSize)
-                } else {
-                    Image(systemName: "chart.pie.fill")
-                        .foregroundColor(.blue)
-                }
-            } else if provider == .gemini {
-                Image(nsImage: ImageHelper.createGeminiIcon(size: headerIconSize, isTemplate: false))
-                    .resizable()
-                    .frame(width: headerIconSize, height: headerIconSize)
-            } else if let icon = ImageHelper.createCodexIcon(size: headerIconSize) {
-                Image(nsImage: icon)
-                    .resizable()
-                    .frame(width: headerIconSize, height: headerIconSize)
-            }
+            Image(nsImage: ImageHelper.providerMark(provider, size: headerIconSize))
+                .resizable()
+                .frame(width: headerIconSize, height: headerIconSize)
 
             // 标题与其后的状态标记视觉上是一组，间距收紧到 4pt，给重置预告的文字留出宽度
             HStack(spacing: 4) {
@@ -670,7 +579,7 @@ struct UsageDetailView: View {
                         // 与 Claude 一致：只有认证类错误才引导去设置，网络/限流错误去改凭据无济于事
                         if codexErrorRequiresAuthAction {
                             Button(action: {
-                                onMenuAction?(.accounts)
+                                onMenuAction?(.account(.codex))
                             }) {
                                 Label(L.Usage.goToSettings, systemImage: "key.fill")
                                     .padding(.horizontal, 16)
