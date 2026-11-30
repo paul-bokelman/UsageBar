@@ -51,6 +51,8 @@ nonisolated enum ProviderAuthPath: String, Equatable, Sendable {
         switch provider {
         case .claude: return forClaude(credential: credential)
         case .codex:  return forCodex(credential: credential)
+        // Gemini always rides on the Google web session held by UsageBar's WebKit store
+        case .gemini: return .cookie
         }
     }
 

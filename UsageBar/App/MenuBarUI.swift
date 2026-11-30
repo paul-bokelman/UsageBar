@@ -70,6 +70,7 @@ class MenuBarUI: NSObject {
     private struct IconSnapshot {
         let usageData: UsageData?
         let codexUsageData: CodexUsageData?
+        let geminiUsageData: GeminiUsageData?
         let hasUpdate: Bool
         let shouldShowBadge: Bool
         /// 实际是否画徽章
@@ -518,6 +519,17 @@ class MenuBarUI: NSObject {
             menu.addItem(codexStatusItem)
         }
 
+        if !settings.geminiAccounts.isEmpty {
+            let geminiItem = NSMenuItem(
+                title: L.Menu.geminiUsagePage,
+                action: #selector(MenuBarManager.openGeminiUsagePage),
+                keyEquivalent: ""
+            )
+            geminiItem.target = target
+            setMenuItemIcon(geminiItem, systemName: "sparkle")
+            menu.addItem(geminiItem)
+        }
+
         menu.addItem(NSMenuItem.separator())
 
         // 退出
@@ -703,7 +715,7 @@ class MenuBarUI: NSObject {
     ///   - codexUsageData: Codex 用量数据
     ///   - hasUpdate: 是否有可用更新
     ///   - shouldShowBadge: 是否显示更新徽章
-    func updateMenuBarIcon(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, hasUpdate: Bool, shouldShowBadge: Bool) {
+    func updateMenuBarIcon(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, hasUpdate: Bool, shouldShowBadge: Bool) {
         guard let button = statusItem.button else { return }
 
         // 切换动画进行中：把新数据交给动画，下一帧自然带上，不在这里抢着画
@@ -711,6 +723,7 @@ class MenuBarUI: NSObject {
             transitionSnapshot = IconSnapshot(
                 usageData: usageData,
                 codexUsageData: codexUsageData,
+                geminiUsageData: geminiUsageData,
                 hasUpdate: hasUpdate,
                 shouldShowBadge: shouldShowBadge
             )
@@ -721,7 +734,7 @@ class MenuBarUI: NSObject {
         let showBadge = hasUpdate && shouldShowBadge
 
         // 生成缓存键
-        let cacheKey = generateCacheKey(usageData: usageData, codexUsageData: codexUsageData, hasUpdate: showBadge)
+        let cacheKey = generateCacheKey(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, hasUpdate: showBadge)
 
         // 尝试从缓存获取
         if let cachedImage = iconCache[cacheKey] {
@@ -733,6 +746,7 @@ class MenuBarUI: NSObject {
         let icon = iconRenderer.createIcon(
             usageData: usageData,
             codexUsageData: codexUsageData,
+            geminiUsageData: geminiUsageData,
             hasUpdate: showBadge,
             button: button
         )
@@ -760,23 +774,26 @@ class MenuBarUI: NSObject {
         to: Bool,
         usageData: UsageData?,
         codexUsageData: CodexUsageData?,
+        geminiUsageData: GeminiUsageData? = nil,
         hasUpdate: Bool,
         shouldShowBadge: Bool
     ) {
         let snapshot = IconSnapshot(
             usageData: usageData,
             codexUsageData: codexUsageData,
+            geminiUsageData: geminiUsageData,
             hasUpdate: hasUpdate,
             shouldShowBadge: shouldShowBadge
         )
 
         // 没有状态栏按钮，或压根没数据可画（图标是固定的占位/分隔线），
         // 动画没有意义，直接落到终态
-        guard statusItem.button != nil, usageData != nil || codexUsageData != nil else {
+        guard statusItem.button != nil, usageData != nil || codexUsageData != nil || geminiUsageData != nil else {
             stopRemainingModeTransition()
             updateMenuBarIcon(
                 usageData: usageData,
                 codexUsageData: codexUsageData,
+                geminiUsageData: geminiUsageData,
                 hasUpdate: hasUpdate,
                 shouldShowBadge: shouldShowBadge
             )
@@ -823,6 +840,7 @@ class MenuBarUI: NSObject {
         let icon = iconRenderer.createIcon(
             usageData: snapshot.usageData,
             codexUsageData: snapshot.codexUsageData,
+            geminiUsageData: snapshot.geminiUsageData,
             hasUpdate: snapshot.showBadge,
             button: button
         )
@@ -836,6 +854,7 @@ class MenuBarUI: NSObject {
         updateMenuBarIcon(
             usageData: snapshot.usageData,
             codexUsageData: snapshot.codexUsageData,
+            geminiUsageData: snapshot.geminiUsageData,
             hasUpdate: snapshot.hasUpdate,
             shouldShowBadge: snapshot.shouldShowBadge
         )
@@ -862,12 +881,12 @@ class MenuBarUI: NSObject {
     ///   - codexUsageData: Codex 用量数据
     ///   - hasUpdate: 是否有更新徽章
     /// - Returns: 缓存键字符串
-    private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, hasUpdate: Bool) -> String {
+    private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, hasUpdate: Bool) -> String {
         let isMulti = settings.isMultiProviderActive
         guard let data = usageData else {
             var key = "no_data_\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_\(settings.displayMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
             if let codex = codexUsageData {
-                let activeTypes = settings.getActiveDisplayTypes(usageData: nil, codexUsageData: codex, forMenuBar: true)
+                let activeTypes = settings.getActiveDisplayTypes(usageData: nil, codexUsageData: codex, geminiUsageData: geminiUsageData, forMenuBar: true)
                     .map(\.rawValue)
                     .sorted()
                     .joined(separator: ",")
@@ -895,6 +914,7 @@ class MenuBarUI: NSObject {
                     key += "_cxenil"
                 }
             }
+            key += geminiCacheKeyPart(geminiUsageData, includeTypes: codexUsageData == nil)
 
             if hasUpdate {
                 key += "_badge"
@@ -930,11 +950,25 @@ class MenuBarUI: NSObject {
                 key += "_cxe\(text)_\(extra.isExhausted ? 1 : 0)"
             }
         }
+        key += geminiCacheKeyPart(geminiUsageData, includeTypes: false)
 
         if hasUpdate {
             key += "_badge"
         }
 
+        return key
+    }
+
+    private func geminiCacheKeyPart(_ gemini: GeminiUsageData?, includeTypes: Bool) -> String {
+        guard let gemini else { return "" }
+        var key = ""
+        if includeTypes {
+            let activeTypes = settings.getActiveDisplayTypes(usageData: nil, geminiUsageData: gemini, forMenuBar: true)
+                .map(\.rawValue).sorted().joined(separator: ",")
+            key += "_types\(activeTypes)"
+        }
+        key += gemini.fiveHour.map { "_gm5\(Int($0.percentage))" } ?? "_gm5nil"
+        key += gemini.weekly.map { "_gmw\(Int($0.percentage))" } ?? "_gmwnil"
         return key
     }
 

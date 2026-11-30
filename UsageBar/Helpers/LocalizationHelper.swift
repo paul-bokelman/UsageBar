@@ -21,6 +21,7 @@ enum L {
         static var about: String { localized("menu.about") }
         static var claudeStatus: String { localized("menu.claude_status") }
         static var codexStatus: String { localized("menu.codex_status") }
+        static var geminiUsagePage: String { localized("menu.gemini_usage_page") }
         static var coffee: String { localized("menu.coffee") }
         static var githubSponsor: String { localized("menu.github_sponsor") }
         static var quit: String { localized("menu.quit") }
@@ -52,6 +53,10 @@ enum L {
         static var codexAccounts: String { localized("account.codex_accounts") }
         static var addCodexAccount: String { localized("account.add_codex_account") }
         static var codexCurrentAccount: String { localized("account.codex_current_account") }
+        static var geminiAccounts: String { localized("account.gemini_accounts") }
+        static var addGeminiAccount: String { localized("account.add_gemini_account") }
+        static var geminiCurrentAccount: String { localized("account.gemini_current_account") }
+        static var geminiSessionNote: String { localized("account.gemini_session_note") }
     }
     
     // MARK: - Usage Detail View
@@ -76,6 +81,10 @@ enum L {
         static var runDiagnostic: String { localized("usage.run_diagnostic") }
         static var codexTitle: String { localized("usage.codex_title") }
         static var codexRelogin: String { localized("usage.codex_relogin") }
+        static var geminiTitle: String { localized("usage.gemini_title") }
+        static var geminiRelogin: String { localized("usage.gemini_relogin") }
+        static var geminiSignedOut: String { localized("gemini.error.signed_out") }
+        static var geminiUnavailable: String { localized("gemini.error.unavailable") }
     }
     
     // MARK: - Settings Tabs
@@ -273,6 +282,8 @@ enum L {
         static var codexPrimary: String { localized("codex_primary_limit") }
         static var codexSecondary: String { localized("codex_secondary_limit") }
         static var codexExtraUsage: String { localized("codex_extra_usage") }
+        static var geminiFiveHour: String { localized("gemini_five_hour_limit") }
+        static var geminiWeekly: String { localized("gemini_weekly_limit") }
     }
 
     // MARK: - Detail Rows
@@ -415,6 +426,8 @@ enum L {
         static var codexPrimary: String { localized("codex_primary_limit") }
         static var codexSecondary: String { localized("codex_secondary_limit") }
         static var codexExtraUsage: String { localized("codex_extra_usage") }
+        static var geminiFiveHour: String { localized("gemini_five_hour_limit") }
+        static var geminiWeekly: String { localized("gemini_weekly_limit") }
     }
 
     // MARK: - Display Options (v2.0.0)
@@ -506,6 +519,10 @@ enum L {
         static var loading: String { localized("weblogin.loading") }
         static var waitingForLogin: String { localized("weblogin.waiting_for_login") }
         static var codexWaitingForLogin: String { localized("weblogin.codex_waiting_for_login") }
+        static var geminiWindowTitle: String { localized("weblogin.gemini_window_title") }
+        static var geminiWaitingForLogin: String { localized("weblogin.gemini_waiting_for_login") }
+        static var geminiVerifying: String { localized("weblogin.gemini_verifying") }
+        static var geminiNoUsage: String { localized("weblogin.gemini_no_usage") }
         static var validating: String { localized("weblogin.validating") }
         static func success(_ name: String) -> String {
             String(format: localized("weblogin.success"), name)
@@ -570,6 +587,8 @@ enum L {
         }
         static var codexSessionExpiredTitle: String { localized("notification.codex_session_expired_title") }
         static var codexSessionExpiredBody: String { localized("notification.codex_session_expired_body") }
+        static var geminiSessionExpiredTitle: String { localized("notification.gemini_session_expired_title") }
+        static var geminiSessionExpiredBody: String { localized("notification.gemini_session_expired_body") }
     }
 
     // MARK: - Settings General (Time Format)

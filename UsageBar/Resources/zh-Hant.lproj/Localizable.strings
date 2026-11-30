@@ -102,7 +102,7 @@
 
 // MARK: - Settings - About
 "settings.about.version" = "版本 %@";
-"settings.about.description" = "在選單列追蹤 Claude 與 Codex 的用量";
+"settings.about.description" = "在選單列追蹤 Claude、Codex 與 Gemini 的用量";
 "settings.about.developer" = "開發者";
 "settings.about.license" = "授權條款";
 "settings.about.license_value" = "MIT License";
@@ -400,7 +400,7 @@
 "notification.section" = "通知";
 "notification.hint" = "用量達到閾值或重設時發送通知";
 "notification.enable" = "啟用用量通知";
-"notification.description" = "Claude 與 Codex 共用這些閾值，每週限制包含所有模型的週限制。";
+"notification.description" = "所有服務共用這些閾值，每週限制包含所有模型的週限制。";
 "notification.threshold_weekly" = "每週限制";
 "notification.threshold_single" = "%d%% 時提醒";
 "notification.threshold_two" = "第一次 %d%% · 第二次 %d%%";
@@ -474,3 +474,22 @@
 "settings.general.codex_announcement_section" = "Codex 重置預告（Beta）";
 "settings.general.codex_announcement_enable" = "顯示重置預告徽章";
 "settings.general.codex_announcement_hint" = "僅當 OpenAI 的 Tibo Sottiaux 公開預告了一個尚未到達的全域重置時，才會在 Codex 圓環旁顯示一個小徽章——大部分時間不會有任何顯示。資料來自第三方社群專案 codex-reset.com（Beta：資料來源可能變更或失效）。關閉後將不再向該網站發出任何請求。";
+
+/* Gemini */
+"usage.gemini_title" = "Gemini 用量";
+"usage.gemini_relogin" = "重新登入";
+"gemini_five_hour_limit" = "Gemini 5小時限制";
+"gemini_weekly_limit" = "Gemini 每週限制";
+"account.gemini_accounts" = "Gemini 帳戶";
+"account.add_gemini_account" = "新增 Gemini 帳戶";
+"account.gemini_current_account" = "目前的 Gemini 帳戶";
+"account.gemini_session_note" = "已在 UsageBar 內登入 Google。移除帳戶會讓 UsageBar 登出 Google，不影響你的瀏覽器。";
+"menu.gemini_usage_page" = "Gemini 用量頁面";
+"weblogin.gemini_window_title" = "登入 Gemini";
+"weblogin.gemini_waiting_for_login" = "請使用訂閱了 Google AI 方案的 Google 帳戶登入";
+"weblogin.gemini_verifying" = "正在讀取 Gemini 用量…";
+"weblogin.gemini_no_usage" = "已登入，但 Gemini 沒有回傳此帳戶的用量限制。用量限制適用於 Google AI Plus、Pro 與 Ultra 方案。";
+"gemini.error.signed_out" = "已登出 Google。請重新登入以查看 Gemini 用量。";
+"gemini.error.unavailable" = "無法讀取 Gemini 用量，Google 可能更改了 Gemini 網頁版。";
+"notification.gemini_session_expired_title" = "Gemini 工作階段已過期";
+"notification.gemini_session_expired_body" = "請重新登入 Google 以繼續監控 Gemini 用量。";

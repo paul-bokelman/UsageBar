@@ -26,6 +26,8 @@ struct AuthSettingsView: View {
     @State var successMessage: String?
     @State var showDeleteCodexConfirmation = false
     @State var codexAccountToDelete: Account?
+    @State var showDeleteGeminiConfirmation = false
+    @State var geminiAccountToDelete: Account?
 
     var body: some View {
         ScrollView {
@@ -68,6 +70,10 @@ struct AuthSettingsView: View {
                         currentCodexAccountDetailView(account: currentCodexAccount)
                     }
 
+                    if let currentGeminiAccount = settings.currentGeminiAccount {
+                        currentGeminiAccountDetailView(account: currentGeminiAccount)
+                    }
+
                     // 说明卡片
                     howToCard
 
@@ -97,13 +103,27 @@ struct AuthSettingsView: View {
         } message: {
             Text(L.Account.deleteConfirmMessage)
         }
+        .alert(L.Account.deleteConfirmTitle, isPresented: $showDeleteGeminiConfirmation) {
+            Button(L.Account.cancel, role: .cancel) {}
+            Button(L.Account.delete, role: .destructive) {
+                if let account = geminiAccountToDelete {
+                    settings.removeGeminiAccount(account)
+                    // Removing the account also signs UsageBar's own web session out of Google
+                    Task { await GeminiAPIService.shared.signOut() }
+                }
+            }
+        } message: {
+            Text(L.Account.geminiSessionNote)
+        }
     }
 
     // MARK: - Account List View
 
     var accountListView: some View {
         let hasCodex = !settings.codexAccounts.isEmpty
-        let hasBothProviders = !settings.accounts.isEmpty && hasCodex
+        let hasGemini = !settings.geminiAccounts.isEmpty
+        let providerCount = [!settings.accounts.isEmpty, hasCodex, hasGemini].filter { $0 }.count
+        let hasBothProviders = providerCount >= 2
 
         return SettingCard(
             icon: "person.2.fill",
@@ -112,7 +132,7 @@ struct AuthSettingsView: View {
             hint: ""
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                if settings.accounts.isEmpty && settings.codexAccounts.isEmpty {
+                if settings.accounts.isEmpty && settings.codexAccounts.isEmpty && settings.geminiAccounts.isEmpty {
                     // 无账户时的提示
                     VStack(spacing: 12) {
                         Image(systemName: "person.crop.circle.badge.plus")
@@ -143,6 +163,16 @@ struct AuthSettingsView: View {
                         }
                         ForEach(settings.codexAccounts) { account in
                             accountRow(account: account, provider: .codex)
+                        }
+                    }
+
+                    if hasGemini {
+                        if hasBothProviders {
+                            providerSectionHeader(provider: .gemini, label: L.Account.geminiAccounts)
+                                .padding(.top, 4)
+                        }
+                        ForEach(settings.geminiAccounts) { account in
+                            accountRow(account: account, provider: .gemini)
                         }
                     }
                 }
@@ -188,6 +218,14 @@ struct AuthSettingsView: View {
                     help: "\(ProviderType.codex.displayName) \(L.WebLogin.browserLogin)"
                 ) {
                     WebLoginWindowManager.shared.showCodexLoginWindow()
+                }
+
+                addAccountActionButton(
+                    provider: .gemini,
+                    title: ProviderType.gemini.displayName,
+                    help: L.Account.addGeminiAccount
+                ) {
+                    WebLoginWindowManager.shared.showGeminiLoginWindow()
                 }
             }
         }
@@ -235,6 +273,10 @@ struct AuthSettingsView: View {
                 Image(systemName: "sparkles")
                     .frame(width: size, height: size)
             }
+        case .gemini:
+            Image(nsImage: ImageHelper.createGeminiIcon(size: size, isTemplate: false))
+                .resizable()
+                .frame(width: size, height: size)
         }
     }
 
@@ -242,6 +284,10 @@ struct AuthSettingsView: View {
         HStack(spacing: 4) {
             if provider == .codex, let icon = ImageHelper.createCodexIcon(size: 12) {
                 Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 12, height: 12)
+            } else if provider == .gemini {
+                Image(nsImage: ImageHelper.createGeminiIcon(size: 12, isTemplate: false))
                     .resizable()
                     .frame(width: 12, height: 12)
             } else if provider == .claude, let icon = ImageHelper.createAppIcon(size: 12) {
@@ -261,18 +307,25 @@ struct AuthSettingsView: View {
     // MARK: - Account Row
 
     func accountRow(account: Account, provider: ProviderType) -> some View {
-        let isSelected = provider == .codex
-            ? account.id == settings.currentCodexAccountId
-            : account.id == settings.currentAccountId
-        let accentColor: Color = provider == .codex
-            ? Color(red: 45/255.0, green: 212/255.0, blue: 191/255.0)
-            : .blue
+        let isSelected: Bool
+        let accentColor: Color
+        switch provider {
+        case .claude:
+            isSelected = account.id == settings.currentAccountId
+            accentColor = .blue
+        case .codex:
+            isSelected = account.id == settings.currentCodexAccountId
+            accentColor = Color(red: 45/255.0, green: 212/255.0, blue: 191/255.0)
+        case .gemini:
+            isSelected = account.id == settings.currentGeminiAccountId
+            accentColor = UsageColorScheme.geminiFiveHourColorSwiftUI(0, opacity: 1)
+        }
 
         return Button(action: {
-            if provider == .codex {
-                settings.switchToCodexAccount(account)
-            } else {
-                settings.switchToAccount(account)
+            switch provider {
+            case .claude: settings.switchToAccount(account)
+            case .codex: settings.switchToCodexAccount(account)
+            case .gemini: break  // one Google account at a time
             }
         }) {
             HStack(spacing: 12) {

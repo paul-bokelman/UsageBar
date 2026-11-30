@@ -118,7 +118,7 @@ struct IconShapePaths {
         let hexRadius = min(rect.width, rect.height) / 2 - 3
 
         switch type {
-        case .fiveHour, .sevenDay, .codexPrimary, .codexSecondary:
+        case .fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly:
             return circlePath(in: rect)
 
         case .opusWeekly:

@@ -39,6 +39,7 @@ let package = Package(
                 "Helpers/ResetTimeChange.swift",
                 "Helpers/NotificationDecisionEngine.swift",
                 "Models/CodexUsageData.swift",
+                "Models/GeminiUsageData.swift",
                 "Models/CodexResetAnnouncement.swift",
                 "Helpers/CodexAnnouncementFetchPolicy.swift",
                 "Helpers/UsageFetchBackoffPolicy.swift",

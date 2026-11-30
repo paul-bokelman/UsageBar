@@ -243,6 +243,7 @@ struct UnifiedLimitRow: View {
     let type: LimitType
     var data: UsageData? = nil
     var codexData: CodexUsageData? = nil
+    var geminiData: GeminiUsageData? = nil
     let showRemainingMode: Bool
     /// 溢出模型行覆盖：提供时，行的百分比/标签/重置时间直接取自这个模型条目，
     /// `type` 仅用于决定外观（圆角方/斜切方形状与配色的槽位）。用于 popover 展示
@@ -298,9 +299,9 @@ struct UnifiedLimitRow: View {
             return override.modelName ?? L.DetailRow.opusWeekly
         }
         switch type {
-        case .fiveHour, .codexPrimary:
+        case .fiveHour, .codexPrimary, .geminiFiveHour:
             return L.DetailRow.fiveHour
-        case .sevenDay, .codexSecondary:
+        case .sevenDay, .codexSecondary, .geminiWeekly:
             return L.DetailRow.sevenDay
         case .opusWeekly:
             // Claude 5 时代：此槽位可能承载来自 limits 数组的具体模型每周限制（如 Fable）。
@@ -334,6 +335,10 @@ struct UnifiedLimitRow: View {
             return UsageColorScheme.codexExtraUsageBadgeColorSwiftUI(
                 isExhausted: codexData?.extraUsage?.isExhausted ?? false
             )
+        case .geminiFiveHour:
+            return UsageColorScheme.geminiFiveHourColorSwiftUI(0, opacity: 1)
+        case .geminiWeekly:
+            return UsageColorScheme.geminiWeeklyColorSwiftUI(0, opacity: 1)
         }
     }
 
@@ -357,6 +362,8 @@ struct UnifiedLimitRow: View {
         case .codexPrimary:   return codexData?.primary?.percentage
         case .codexSecondary: return codexData?.secondary?.percentage
         case .codexExtraUsage: return codexData?.extraUsage?.percentage
+        case .geminiFiveHour: return geminiData?.fiveHour?.percentage
+        case .geminiWeekly:   return geminiData?.weekly?.percentage
         }
     }
 
@@ -398,6 +405,14 @@ struct UnifiedLimitRow: View {
         case .codexExtraUsage:
             guard let extra = codexData?.extraUsage else { return "-" }
             return showRemainingMode ? extra.formattedDetailRemainingAmount : extra.formattedDetailCompactAmount
+
+        case .geminiFiveHour:
+            guard let limitData = geminiData?.fiveHour?.asUsageLimitData() else { return "-" }
+            return showRemainingMode ? limitData.formattedCompactRemaining : detailCompactResetTime(limitData)
+
+        case .geminiWeekly:
+            guard let limitData = geminiData?.weekly?.asUsageLimitData() else { return "-" }
+            return showRemainingMode ? limitData.formattedCompactRemainingWithMinutes : limitData.formattedCompactResetDateWithMinutes
         }
     }
 

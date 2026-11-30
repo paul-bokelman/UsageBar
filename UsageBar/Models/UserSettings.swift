@@ -163,6 +163,10 @@ enum LimitType: String, CaseIterable, Codable {
     case codexSecondary = "codex_secondary"
     /// Codex Extra Usage / credits
     case codexExtraUsage = "codex_extra_usage"
+    /// Gemini app 5-hour compute window
+    case geminiFiveHour = "gemini_five_hour"
+    /// Gemini app weekly compute window
+    case geminiWeekly = "gemini_weekly"
 
     /// 所属 Provider
     var provider: ProviderType {
@@ -171,12 +175,15 @@ enum LimitType: String, CaseIterable, Codable {
             return .claude
         case .codexPrimary, .codexSecondary, .codexExtraUsage:
             return .codex
+        case .geminiFiveHour, .geminiWeekly:
+            return .gemini
         }
     }
 
     /// 是否为圆形图标（5小时、7天和 Codex 两项）
     var isCircular: Bool {
         return self == .fiveHour || self == .sevenDay || self == .codexPrimary || self == .codexSecondary
+            || self == .geminiFiveHour || self == .geminiWeekly
     }
 
     /// 是否为矩形图标（Opus和Sonnet）
@@ -191,7 +198,7 @@ enum LimitType: String, CaseIterable, Codable {
 
     /// 是否使用虚线样式（7天类型）
     var usesDashedStyle: Bool {
-        return self == .sevenDay || self == .codexSecondary
+        return self == .sevenDay || self == .codexSecondary || self == .geminiWeekly
     }
 
     /// 显示名称
@@ -213,6 +220,10 @@ enum LimitType: String, CaseIterable, Codable {
             return L.LimitTypes.codexSecondary
         case .codexExtraUsage:
             return L.LimitTypes.codexExtraUsage
+        case .geminiFiveHour:
+            return L.LimitTypes.geminiFiveHour
+        case .geminiWeekly:
+            return L.LimitTypes.geminiWeekly
         }
     }
 }
@@ -426,19 +437,40 @@ class UserSettings: ObservableObject {
     var codexSessionToken: String { accountStore.codexSessionToken }
     var hasValidCodexCredentials: Bool { accountStore.hasValidCodexCredentials }
 
-    /// 是否同时存在 Claude 和 Codex 账户（决定 UI 进入 multi-provider 形态）
-    var isMultiProviderActive: Bool {
+    // MARK: - Gemini account support
+
+    var geminiAccounts: [Account] { accountStore.geminiAccounts }
+    var currentGeminiAccountId: UUID? { accountStore.currentGeminiAccountId }
+    var currentGeminiAccount: Account? { accountStore.currentGeminiAccount }
+    var hasValidGeminiCredentials: Bool { accountStore.hasValidGeminiCredentials }
+
+    /// Providers that are configured, in display order (Claude, Codex, Gemini).
+    /// Drives the popover columns and the menu bar icon groups.
+    var activeProviders: [ProviderType] {
         #if DEBUG
         if debugModeEnabled {
             if displayMode == .custom {
-                let hasClaudeDisplayTypes = customDisplayTypes.contains { $0.provider == .claude }
-                let hasCodexDisplayTypes = customDisplayTypes.contains { $0.provider == .codex }
-                return hasClaudeDisplayTypes && hasCodexDisplayTypes
+                return ProviderType.allCases.filter { provider in
+                    customDisplayTypes.contains { $0.provider == provider }
+                }
             }
-            return true
+            return ProviderType.allCases
         }
         #endif
-        return !accounts.isEmpty && !codexAccounts.isEmpty
+        return ProviderType.allCases.filter { hasAccounts(for: $0) }
+    }
+
+    func hasAccounts(for provider: ProviderType) -> Bool {
+        switch provider {
+        case .claude: return !accounts.isEmpty
+        case .codex: return !codexAccounts.isEmpty
+        case .gemini: return !geminiAccounts.isEmpty
+        }
+    }
+
+    /// Whether two or more providers are configured (multi-column popover, grouped menu bar icon).
+    var isMultiProviderActive: Bool {
+        activeProviders.count >= 2
     }
 
     // MARK: - 非敏感设置（存储在UserDefaults中）
@@ -1122,7 +1154,7 @@ class UserSettings: ObservableObject {
 
     /// 检查任一 Provider 的认证信息是否已配置
     var hasAnyValidCredentials: Bool {
-        return hasValidCredentials || hasValidCodexCredentials
+        return hasValidCredentials || hasValidCodexCredentials || hasValidGeminiCredentials
     }
 
     /// 验证 Organization ID 格式
@@ -1311,6 +1343,32 @@ class UserSettings: ObservableObject {
         accountStore.silentlyUpdateClaudeSessionToken(newToken, replacing: oldToken)
     }
 
+    // MARK: - Gemini Account Management
+
+    @discardableResult
+    func setGeminiAccount(_ account: Account) -> Account {
+        let (stored, wasFirst) = accountStore.setGeminiAccount(account)
+        if wasFirst {
+            ensureDefaultGeminiDisplayTypesForCustomMode()
+        }
+        return stored
+    }
+
+    func removeGeminiAccount(_ account: Account) {
+        accountStore.removeGeminiAccount(account)
+    }
+
+    func updateGeminiAccount(_ account: Account, alias: String?) {
+        accountStore.updateGeminiAccount(account, alias: alias)
+    }
+
+    private func ensureDefaultGeminiDisplayTypesForCustomMode() {
+        guard displayMode == .custom else { return }
+        let geminiTypes: Set<LimitType> = [.geminiFiveHour, .geminiWeekly]
+        guard customDisplayTypes.isDisjoint(with: geminiTypes) else { return }
+        customDisplayTypes.formUnion(geminiTypes)
+    }
+
     private func ensureDefaultCodexDisplayTypesForCustomMode() {
         guard displayMode == .custom else { return }
         let codexTypes: Set<LimitType> = [.codexPrimary, .codexSecondary, .codexExtraUsage]
@@ -1336,7 +1394,7 @@ class UserSettings: ObservableObject {
     ///   - forMenuBar: 是否用于菜单栏渲染。当 customDisplayMenuBarOnly 开启时，
     ///                 仅菜单栏走 custom 分支，Popover 自动 fallback 到 smart 分支
     /// - Returns: 要显示的限制类型数组，按显示顺序排列
-    func getActiveDisplayTypes(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, forMenuBar: Bool = false) -> [LimitType] {
+    func getActiveDisplayTypes(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, forMenuBar: Bool = false) -> [LimitType] {
         // 当"仅应用于菜单栏"开启且当前是为 Popover 渲染时，强制走智能分支
         let effectiveMode: DisplayMode = {
             if displayMode == .custom && customDisplayMenuBarOnly && !forMenuBar {
@@ -1380,6 +1438,16 @@ class UserSettings: ObservableObject {
                 }
             }
 
+            // Gemini: append each window only when Google returned it
+            if let gemini = geminiUsageData {
+                if gemini.fiveHour != nil {
+                    types.append(.geminiFiveHour)
+                }
+                if gemini.weekly != nil {
+                    types.append(.geminiWeekly)
+                }
+            }
+
             return types
 
         case .custom:
@@ -1394,6 +1462,15 @@ class UserSettings: ObservableObject {
             #endif
             if shouldIncludeCodexTypes {
                 orderedTypes.append(contentsOf: [.codexPrimary, .codexSecondary, .codexExtraUsage])
+            }
+            var shouldIncludeGeminiTypes = !geminiAccounts.isEmpty
+            #if DEBUG
+            if debugModeEnabled {
+                shouldIncludeGeminiTypes = true
+            }
+            #endif
+            if shouldIncludeGeminiTypes {
+                orderedTypes.append(contentsOf: [.geminiFiveHour, .geminiWeekly])
             }
             return orderedTypes.filter { customDisplayTypes.contains($0) }
         }

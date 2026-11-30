@@ -102,7 +102,7 @@
 
 // MARK: - Settings - About
 "settings.about.version" = "バージョン %@";
-"settings.about.description" = "Claude と Codex の使用量をメニューバーで追跡";
+"settings.about.description" = "Claude・Codex・Gemini の使用量をメニューバーで追跡";
 "settings.about.developer" = "開発者";
 "settings.about.license" = "ライセンス";
 "settings.about.license_value" = "MIT License";
@@ -400,7 +400,7 @@
 "notification.section" = "通知";
 "notification.hint" = "使用量がしきい値に達した時やリセット時に通知";
 "notification.enable" = "使用量通知を有効にする";
-"notification.description" = "しきい値は Claude と Codex で共通です。週間制限にはモデル別の週間制限もすべて含まれます。";
+"notification.description" = "しきい値はすべてのプロバイダーで共通です。週間制限にはモデル別の週間制限もすべて含まれます。";
 "notification.threshold_weekly" = "週間制限";
 "notification.threshold_single" = "%d%%で通知";
 "notification.threshold_two" = "1回目 %d%% · 2回目 %d%%";
@@ -474,3 +474,22 @@
 "settings.general.codex_announcement_section" = "Codex リセット予告（Beta）";
 "settings.general.codex_announcement_enable" = "リセット予告バッジを表示";
 "settings.general.codex_announcement_hint" = "OpenAI の Tibo Sottiaux が未確定のグローバルリセットを公に予告した場合のみ、Codex のリング横に小さなバッジが表示されます。ほとんどの場合は何も表示されません。データはサードパーティのコミュニティプロジェクト codex-reset.com から取得しています（Beta：データソースは変更・停止される可能性があります）。オフにすると、このサイトへのリクエストは一切送信されなくなります。";
+
+/* Gemini */
+"usage.gemini_title" = "Gemini の使用量";
+"usage.gemini_relogin" = "再度サインイン";
+"gemini_five_hour_limit" = "Gemini 5時間制限";
+"gemini_weekly_limit" = "Gemini 週間制限";
+"account.gemini_accounts" = "Gemini アカウント";
+"account.add_gemini_account" = "Gemini アカウントを追加";
+"account.gemini_current_account" = "現在の Gemini アカウント";
+"account.gemini_session_note" = "UsageBar 内で Google にサインインしています。アカウントを削除すると UsageBar は Google からサインアウトします。ブラウザには影響しません。";
+"menu.gemini_usage_page" = "Gemini 使用量ページ";
+"weblogin.gemini_window_title" = "Gemini にサインイン";
+"weblogin.gemini_waiting_for_login" = "Google AI プランを契約している Google アカウントでサインインしてください";
+"weblogin.gemini_verifying" = "Gemini の使用量を読み込んでいます…";
+"weblogin.gemini_no_usage" = "サインインしましたが、このアカウントには Gemini の使用量制限がありません。制限は Google AI Plus・Pro・Ultra プランで表示されます。";
+"gemini.error.signed_out" = "Google からサインアウトされました。Gemini の使用量を表示するには再度サインインしてください。";
+"gemini.error.unavailable" = "Gemini の使用量を読み取れませんでした。Google が Gemini ウェブアプリを変更した可能性があります。";
+"notification.gemini_session_expired_title" = "Gemini セッションの有効期限切れ";
+"notification.gemini_session_expired_body" = "Gemini の使用量の監視を続けるには、再度 Google にサインインしてください。";

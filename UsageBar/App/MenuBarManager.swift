@@ -74,6 +74,10 @@ class MenuBarManager: ObservableObject {
     @Published var codexErrorRequiresAuthAction = false
     /// Codex 三级刷新均失败，需要用户手动重新登录
     @Published var codexNeedsRelogin = false
+    /// Gemini usage (mirrored from dataManager)
+    @Published var geminiUsageData: GeminiUsageData?
+    @Published var geminiErrorMessage: String?
+    @Published var geminiErrorRequiresAuthAction = false
     /// Codex 官方重置预告（Beta，从 dataManager 同步）
     @Published var codexResetAnnouncement: CodexResetAnnouncement?
     /// 是否有可用更新（由 Sparkle 的 SPUUpdaterDelegate 回调驱动）
@@ -118,6 +122,19 @@ class MenuBarManager: ObservableObject {
                 self?.updateMenuBarIcon()
             }
             .store(in: &cancellables)
+
+        dataManager.$geminiUsageData
+            .sink { [weak self] data in
+                self?.geminiUsageData = data
+                self?.updateMenuBarIcon()
+            }
+            .store(in: &cancellables)
+
+        dataManager.$geminiErrorMessage
+            .assign(to: &$geminiErrorMessage)
+
+        dataManager.$geminiErrorRequiresAuthAction
+            .assign(to: &$geminiErrorRequiresAuthAction)
 
         dataManager.$isLoading
             .assign(to: &$isLoading)
@@ -180,6 +197,10 @@ class MenuBarManager: ObservableObject {
         }
     }
 
+    @objc func openGeminiUsagePage() {
+        NSWorkspace.shared.open(GeminiAPIService.usagePageURL)
+    }
+
     @objc func quitApp() {
         NSApplication.shared.terminate(nil)
     }
@@ -194,6 +215,14 @@ class MenuBarManager: ObservableObject {
             dataManager.handleClaudeOnlyRefresh()
         case .refreshCodex:
             dataManager.handleCodexOnlyRefresh()
+        case .refreshGemini:
+            dataManager.handleGeminiOnlyRefresh()
+        case .geminiRelogin:
+            closePopover()
+            WebLoginWindowManager.shared.showGeminiLoginWindow()
+        case .geminiUsagePage:
+            closePopover()
+            openGeminiUsagePage()
         case .settings:
             closePopover()
             openSettingsWindow(tab: .display)
@@ -265,6 +294,7 @@ class MenuBarManager: ObservableObject {
                     to: to,
                     usageData: self.usageData,
                     codexUsageData: self.codexUsageData,
+                    geminiUsageData: self.geminiUsageData,
                     hasUpdate: self.hasAvailableUpdate,
                     shouldShowBadge: self.shouldShowUpdateBadge
                 )
@@ -391,6 +421,18 @@ class MenuBarManager: ObservableObject {
             ),
             codexResetAnnouncement: Binding(
                 get: { self.codexResetAnnouncement },
+                set: { _ in }
+            ),
+            geminiUsageData: Binding(
+                get: { self.geminiUsageData },
+                set: { self.geminiUsageData = $0 }
+            ),
+            geminiErrorMessage: Binding(
+                get: { self.geminiErrorMessage },
+                set: { _ in }
+            ),
+            geminiErrorRequiresAuthAction: Binding(
+                get: { self.geminiErrorRequiresAuthAction },
                 set: { _ in }
             ),
             refreshState: self.refreshState,
@@ -563,7 +605,8 @@ class MenuBarManager: ObservableObject {
                 self?.settingsWindow = nil
                 if self?.settings.hasAnyValidCredentials == true
                     && self?.usageData == nil
-                    && self?.codexUsageData == nil {
+                    && self?.codexUsageData == nil
+                    && self?.geminiUsageData == nil {
                     self?.startRefreshing()
                 }
             }
@@ -627,7 +670,7 @@ class MenuBarManager: ObservableObject {
 
     /// 更新菜单栏图标
     private func updateMenuBarIcon() {
-        ui.updateMenuBarIcon(usageData: usageData, codexUsageData: codexUsageData, hasUpdate: hasAvailableUpdate, shouldShowBadge: shouldShowUpdateBadge)
+        ui.updateMenuBarIcon(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, hasUpdate: hasAvailableUpdate, shouldShowBadge: shouldShowUpdateBadge)
     }
     
     // MARK: - Cleanup

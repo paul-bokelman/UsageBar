@@ -80,6 +80,7 @@ class MenuBarIconRenderer {
     func createIcon(
         usageData: UsageData?,
         codexUsageData: CodexUsageData? = nil,
+        geminiUsageData: GeminiUsageData? = nil,
         hasUpdate: Bool,
         button: NSStatusBarButton?
     ) -> NSImage {
@@ -95,19 +96,24 @@ class MenuBarIconRenderer {
 
         var icon: NSImage
 
-        if let codex = codexUsageData {
-            // 有 Codex 数据路径
-            let allTypes = settings.getActiveDisplayTypes(usageData: usageData, codexUsageData: codex, forMenuBar: true)
-            let codexTypes = allTypes.filter { $0.provider == .codex }
-
-            if settings.isMultiProviderActive, let data = usageData {
-                // 双 Provider 模式
-                let claudeTypes = allTypes.filter { $0.provider == .claude }
-                icon = createMultiProviderIcon(data: data, codex: codex, claudeTypes: claudeTypes, codexTypes: codexTypes, isMonochrome: isMonochrome, button: button)
-            } else {
-                // Codex-only（无 Claude 账号）或降级路径
-                icon = createCodexOnlyIcon(codex: codex, codexTypes: codexTypes, isMonochrome: isMonochrome, button: button)
+        if codexUsageData != nil || geminiUsageData != nil {
+            // Any non-Claude provider present: one group per provider, in display order
+            let allTypes = settings.getActiveDisplayTypes(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, forMenuBar: true)
+            var groups: [(provider: ProviderType, icons: [NSImage])] = []
+            if let data = usageData {
+                let claudeIcons = allTypes.filter { $0.provider == .claude }
+                    .compactMap { createIconForType($0, data: data, isMonochrome: isMonochrome, button: button) }
+                groups.append((.claude, claudeIcons))
             }
+            if let codex = codexUsageData {
+                let codexTypes = allTypes.filter { $0.provider == .codex }
+                groups.append((.codex, buildCodexIcons(codex: codex, types: codexTypes, isMonochrome: isMonochrome, button: button)))
+            }
+            if let gemini = geminiUsageData {
+                let geminiTypes = allTypes.filter { $0.provider == .gemini }
+                groups.append((.gemini, buildGeminiIcons(gemini: gemini, types: geminiTypes, isMonochrome: isMonochrome, button: button)))
+            }
+            icon = createProviderGroupsIcon(groups: groups, isMonochrome: isMonochrome)
         } else {
             // Claude-only 路径（原有逻辑）
             guard let data = usageData else {
@@ -151,84 +157,80 @@ class MenuBarIconRenderer {
 
     // MARK: - Multi-Provider Icon Creation
 
-    /// 双 Provider 模式图标：[Claude 品牌] + [Claude 指标] + [Codex 品牌] + [Codex 指标]
-    private func createMultiProviderIcon(
-        data: UsageData,
-        codex: CodexUsageData,
-        claudeTypes: [LimitType],
-        codexTypes: [LimitType],
-        isMonochrome: Bool,
-        button: NSStatusBarButton?
+    /// Provider-group icon: [brand] + [metrics] per provider, e.g. Claude, Codex, Gemini.
+    /// With a single group this is that provider's own icon (e.g. Codex-only, Gemini-only).
+    private func createProviderGroupsIcon(
+        groups: [(provider: ProviderType, icons: [NSImage])],
+        isMonochrome: Bool
     ) -> NSImage {
-        var icons: [NSImage] = []
+        let isSingleProvider = groups.count == 1
 
-        switch settings.iconDisplayMode {
-        case .iconOnly:
-            let iconName = isMonochrome ? "AppIconReverse" : "AppIcon"
-            if let copy = ImageHelper.createSquareIcon(named: iconName, size: providerBrandIconSize, isTemplate: isMonochrome) {
-                icons.append(copy)
-            }
-
-        case .percentageOnly, .both:
-            // Claude 部分
-            let claudeIcons = claudeTypes.compactMap { createIconForType($0, data: data, isMonochrome: isMonochrome, button: button) }
-            if !claudeIcons.isEmpty {
-                if settings.iconDisplayMode == .both {
-                    let iconName = isMonochrome ? "AppIconReverse" : "AppIcon"
-                    if let copy = ImageHelper.createSquareIcon(named: iconName, size: providerBrandIconSize, isTemplate: isMonochrome) {
-                        icons.append(copy)
-                    }
-                }
-                icons.append(contentsOf: claudeIcons)
-            }
-
-            // Codex 部分
-            let codexIcons = buildCodexIcons(codex: codex, types: codexTypes, isMonochrome: isMonochrome, button: button)
-            if !codexIcons.isEmpty {
-                if settings.iconDisplayMode == .percentageOnly, !claudeIcons.isEmpty {
-                    icons.append(createMenuBarDividerIcon(isMonochrome: isMonochrome))
-                } else if settings.iconDisplayMode == .both,
-                   let brand = createProviderBrandIcon(.codex, isMonochrome: isMonochrome, size: providerBrandIconSize) {
-                    icons.append(brand)
-                }
-                icons.append(contentsOf: codexIcons)
-            }
-
-        case .none:
-            // 不显示图标：仅显示轻量分隔线，保留可点击的状态栏锚点
-            icons.append(createMenuBarDividerIcon(isMonochrome: isMonochrome))
-        }
-
-        let combined = icons.isEmpty ? createSimpleCircleIcon() : combineIcons(icons, spacing: 2.0, height: metricIconSize)
-        combined.isTemplate = isMonochrome
-        return combined
-    }
-
-    /// Codex-only 模式图标（无 Claude 账号时）
-    private func createCodexOnlyIcon(
-        codex: CodexUsageData,
-        codexTypes: [LimitType],
-        isMonochrome: Bool,
-        button: NSStatusBarButton?
-    ) -> NSImage {
         switch settings.iconDisplayMode {
         case .none:
             return createMenuBarDividerIcon(isMonochrome: isMonochrome)
 
         case .iconOnly:
-            return createProviderBrandIcon(.codex, isMonochrome: isMonochrome, size: providerBrandIconSize) ?? createSimpleCircleIcon()
+            let brand: NSImage?
+            if isSingleProvider, let only = groups.first {
+                brand = createProviderBrandIcon(only.provider, isMonochrome: isMonochrome, size: providerBrandIconSize)
+            } else {
+                brand = createProviderBrandIcon(.claude, isMonochrome: isMonochrome, size: providerBrandIconSize)
+            }
+            return brand ?? createSimpleCircleIcon()
 
         case .percentageOnly, .both:
             var icons: [NSImage] = []
-            if settings.iconDisplayMode == .both,
-               let brand = createProviderBrandIcon(.codex, isMonochrome: isMonochrome, size: providerBrandIconSize) {
-                icons.append(brand)
+            for group in groups where !group.icons.isEmpty {
+                if settings.iconDisplayMode == .both {
+                    if let brand = createProviderBrandIcon(group.provider, isMonochrome: isMonochrome, size: providerBrandIconSize) {
+                        icons.append(brand)
+                    }
+                } else if !icons.isEmpty {
+                    icons.append(createMenuBarDividerIcon(isMonochrome: isMonochrome))
+                }
+                icons.append(contentsOf: group.icons)
             }
-            icons.append(contentsOf: buildCodexIcons(codex: codex, types: codexTypes, isMonochrome: isMonochrome, button: button))
             if icons.isEmpty { return createSimpleCircleIcon() }
-            let combined = icons.count == 1 ? icons[0] : combineIcons(icons, spacing: 3.0, height: metricIconSize)
+            let combined = icons.count == 1 ? icons[0] : combineIcons(icons, spacing: isSingleProvider ? 3.0 : 2.0, height: metricIconSize)
             combined.isTemplate = isMonochrome
             return combined
+        }
+    }
+
+    /// Gemini metric icons (5-hour solid ring, weekly dashed ring).
+    private func buildGeminiIcons(gemini: GeminiUsageData, types: [LimitType], isMonochrome: Bool, button: NSStatusBarButton?) -> [NSImage] {
+        let showPlaceholder = settings.displayMode == .custom
+        return types.compactMap { type -> NSImage? in
+            let real: Double?
+            switch type {
+            case .geminiFiveHour: real = gemini.fiveHour?.percentage
+            case .geminiWeekly: real = gemini.weekly?.percentage
+            default: return nil
+            }
+            guard let percentage = real ?? (showPlaceholder ? 0 : nil) else { return nil }
+            return createGeminiIcon(type: type, percentage: percentage, isPlaceholder: real == nil, isMonochrome: isMonochrome, button: button)
+        }
+    }
+
+    func createGeminiIcon(type: LimitType, percentage: Double, isPlaceholder: Bool = false, isMonochrome: Bool, button: NSStatusBarButton?) -> NSImage? {
+        let removeBackground = settings.iconStyleMode == .colorTranslucent
+        let size = NSSize(width: metricIconSize, height: metricIconSize)
+        let state = displayState(usedPercentage: percentage, isPlaceholder: isPlaceholder)
+        switch type {
+        case .geminiFiveHour:
+            if isMonochrome {
+                return createCircleTemplateImage(state: state, size: size, button: button, removeBackground: true)
+            }
+            let color = UsageColorScheme.geminiFiveHourColorAdaptive(percentage, for: button)
+            return createCircleImage(state: state, size: size, colorOverride: color, button: button, removeBackground: removeBackground)
+        case .geminiWeekly:
+            if isMonochrome {
+                return createCircleTemplateImage(state: state, size: size, useSevenDayStyle: true, button: button, removeBackground: true)
+            }
+            let color = UsageColorScheme.geminiWeeklyColorAdaptive(percentage, for: button)
+            return createCircleImage(state: state, size: size, colorOverride: color, useDashedStyle: true, button: button, removeBackground: removeBackground)
+        default:
+            return nil
         }
     }
 
@@ -265,6 +267,8 @@ class MenuBarIconRenderer {
         case .codex:
             let iconName = isMonochrome ? "CodexIconReverse" : "CodexIcon"
             return ImageHelper.createSquareIcon(named: iconName, size: size, isTemplate: isMonochrome, sourceInset: isMonochrome ? 0 : 2)
+        case .gemini:
+            return ImageHelper.createGeminiIcon(size: size, isTemplate: isMonochrome)
         }
     }
 
@@ -631,9 +635,8 @@ class MenuBarIconRenderer {
             guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
             return ShapeIconRenderer.createHexagonIcon(state: displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
 
-        case .codexPrimary, .codexSecondary, .codexExtraUsage:
-            // Codex 数据在 Phase 4 通过 createCodexIcon 独立渲染
-            // createIconForType 仅处理 Claude UsageData，此处返回 nil
+        case .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly:
+            // Codex and Gemini render from their own data (buildCodexIcons / buildGeminiIcons)
             return nil
         }
     }

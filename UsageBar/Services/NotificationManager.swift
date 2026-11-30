@@ -200,6 +200,34 @@ final class NotificationManager: NSObject, ObservableObject {
         }
     }
 
+    /// Checks Gemini usage and notifies when thresholds are crossed or windows reset.
+    func checkAndNotify(geminiUsageData: GeminiUsageData, previousData: GeminiUsageData?) {
+        let accountId = UserSettings.shared.currentGeminiAccountId
+
+        checkLimit(
+            provider: .gemini,
+            accountId: accountId,
+            limitId: LimitType.geminiFiveHour.rawValue,
+            displayName: LimitType.geminiFiveHour.displayName,
+            category: .fiveHour,
+            current: geminiUsageData.fiveHour?.percentage,
+            previous: previousData?.fiveHour?.percentage,
+            currentResetsAt: geminiUsageData.fiveHour?.resetsAt,
+            previousResetsAt: previousData?.fiveHour?.resetsAt
+        )
+        checkLimit(
+            provider: .gemini,
+            accountId: accountId,
+            limitId: LimitType.geminiWeekly.rawValue,
+            displayName: LimitType.geminiWeekly.displayName,
+            category: .weekly,
+            current: geminiUsageData.weekly?.percentage,
+            previous: previousData?.weekly?.percentage,
+            currentResetsAt: geminiUsageData.weekly?.resetsAt,
+            previousResetsAt: previousData?.weekly?.resetsAt
+        )
+    }
+
     /// 用户调整阈值后调用：已经低于当前用量的阈值直接记为本周期已提醒，不补发通知
     func applyThresholdChange(_ config: NotificationThresholdConfig) {
         var warnings = notifiedWarnings
@@ -364,6 +392,22 @@ final class NotificationManager: NSObject, ObservableObject {
         }
 
         AppLog.event(.settings, "Delivered a Codex session expiry notification")
+    }
+
+    /// Tells the user the Google session ended (sent once per expiry; caller de-duplicates).
+    func sendGeminiSessionExpiredNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = L.UsageNotification.geminiSessionExpiredTitle
+        content.body = L.UsageNotification.geminiSessionExpiredBody
+        content.sound = .default
+
+        let request = UNNotificationRequest(identifier: "gemini_session_expired", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                AppLog.error(.settings, "Delivering the Gemini session expiry notification failed: \(error.localizedDescription)")
+            }
+        }
+        AppLog.event(.settings, "Delivered a Gemini session expiry notification")
     }
 
     /// 重置所有已通知记录

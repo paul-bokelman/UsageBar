@@ -229,4 +229,70 @@ extension AuthSettingsView {
             }
         }
     }
+
+    // MARK: - Current Gemini Account Detail View
+
+    func currentGeminiAccountDetailView(account: Account) -> some View {
+        SettingCard(
+            icon: "person.circle.fill",
+            iconColor: UsageColorScheme.geminiFiveHourColorSwiftUI(80, opacity: 1),
+            title: L.Account.geminiCurrentAccount,
+            hint: ""
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "tag.fill")
+                            .foregroundColor(.orange)
+                            .font(.subheadline)
+                        Text(L.Account.alias)
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                    }
+
+                    HStack {
+                        TextField(account.organizationName, text: Binding(
+                            get: { account.alias ?? "" },
+                            set: { newValue in
+                                settings.updateGeminiAccount(account, alias: newValue.isEmpty ? nil : newValue)
+                            }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+
+                        if let alias = account.alias, !alias.isEmpty {
+                            Button(action: {
+                                settings.updateGeminiAccount(account, alias: nil)
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .focusable(false)
+                            .help(L.Account.clearAlias)
+                        }
+                    }
+                }
+
+                Text(L.Account.geminiSessionNote)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Divider()
+
+                Button(action: {
+                    geminiAccountToDelete = account
+                    showDeleteGeminiConfirmation = true
+                }) {
+                    HStack {
+                        Image(systemName: "trash.fill")
+                        Text(L.Account.deleteAccount)
+                    }
+                    .foregroundColor(.red)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+            }
+        }
+    }
 }

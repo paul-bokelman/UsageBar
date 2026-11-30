@@ -102,7 +102,7 @@
 
 // MARK: - Settings - About
 "settings.about.version" = "Version %@";
-"settings.about.description" = "Track Claude and Codex usage in your menu bar";
+"settings.about.description" = "Track Claude, Codex and Gemini usage in your menu bar";
 "settings.about.developer" = "Developer";
 "settings.about.license" = "License";
 "settings.about.license_value" = "MIT License";
@@ -400,7 +400,7 @@
 "notification.section" = "Notifications";
 "notification.hint" = "Get notified when usage reaches threshold or resets";
 "notification.enable" = "Enable Usage Notifications";
-"notification.description" = "Thresholds are shared by Claude and Codex, and Weekly Limits include every per-model weekly limit.";
+"notification.description" = "Thresholds are shared by all providers, and Weekly Limits include every per-model weekly limit.";
 "notification.threshold_weekly" = "Weekly Limits";
 "notification.threshold_single" = "Notify at %d%%";
 "notification.threshold_two" = "First at %d%% · Second at %d%%";
@@ -474,3 +474,22 @@
 "settings.general.codex_announcement_section" = "Codex Reset Announcement (Beta)";
 "settings.general.codex_announcement_enable" = "Show reset announcement badge";
 "settings.general.codex_announcement_hint" = "Shows a small badge next to the Codex ring only when OpenAI's Tibo Sottiaux has publicly announced a still-pending global reset — most of the time there's nothing to show. Data comes from codex-reset.com, an independent community project (Beta: the source may change or go offline). Turning this off stops all requests to that site.";
+
+/* Gemini */
+"usage.gemini_title" = "Gemini Usage";
+"usage.gemini_relogin" = "Sign In Again";
+"gemini_five_hour_limit" = "Gemini 5-Hour Limit";
+"gemini_weekly_limit" = "Gemini Weekly Limit";
+"account.gemini_accounts" = "Gemini Account";
+"account.add_gemini_account" = "Add Gemini Account";
+"account.gemini_current_account" = "Current Gemini Account";
+"account.gemini_session_note" = "Signed in to Google inside UsageBar. Removing the account signs UsageBar out of Google; your browser is not affected.";
+"menu.gemini_usage_page" = "Gemini Usage Page";
+"weblogin.gemini_window_title" = "Sign in to Gemini";
+"weblogin.gemini_waiting_for_login" = "Sign in with the Google account that has your Google AI plan";
+"weblogin.gemini_verifying" = "Reading your Gemini usage…";
+"weblogin.gemini_no_usage" = "Signed in, but Gemini reported no usage limits for this account. Usage limits are shown for Google AI Plus, Pro and Ultra plans.";
+"gemini.error.signed_out" = "Signed out of Google. Sign in again to see Gemini usage.";
+"gemini.error.unavailable" = "Couldn't read Gemini usage. Google may have changed the Gemini web app.";
+"notification.gemini_session_expired_title" = "Gemini Session Expired";
+"notification.gemini_session_expired_body" = "Sign in to Google again to keep monitoring your Gemini usage.";

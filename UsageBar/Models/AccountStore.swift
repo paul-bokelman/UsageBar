@@ -118,6 +118,25 @@ final class AccountStore: ObservableObject {
         !codexSessionToken.isEmpty
     }
 
+    // MARK: - Gemini account
+
+    /// Gemini accounts (Keychain key "accounts_gemini").
+    ///
+    /// Gemini usage is read through a Google web session held in UsageBar's WebKit cookie
+    /// store, which can only be signed in to one Google account at a time. The list
+    /// therefore holds at most one entry; a new sign-in replaces it.
+    @Published var geminiAccounts: [Account] {
+        didSet {
+            saveGeminiAccounts()
+        }
+    }
+
+    var currentGeminiAccount: Account? { geminiAccounts.first }
+
+    var currentGeminiAccountId: UUID? { currentGeminiAccount?.id }
+
+    var hasValidGeminiCredentials: Bool { currentGeminiAccount != nil }
+
     // MARK: - Initialization
 
     init() {
@@ -195,6 +214,10 @@ final class AccountStore: ObservableObject {
         } else {
             self.currentCodexAccountId = loadedCodexAccounts.first?.id
         }
+
+        // MARK: - Gemini account
+
+        self.geminiAccounts = Array((keychain.loadGeminiAccounts() ?? []).prefix(1))
 
         // MARK: - 旧版迁移（v1.x → v2.0.0，保留向后兼容）
 
@@ -400,6 +423,53 @@ final class AccountStore: ObservableObject {
         case .skip(.unchanged), .skip(.emptyToken):
             break
         }
+    }
+
+    // MARK: - Gemini Account Management
+
+    private func saveGeminiAccounts() {
+        let snapshot = geminiAccounts
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.keychain.saveGeminiAccounts(snapshot)
+        }
+    }
+
+    /// Stores the signed-in Google account, replacing any previous one.
+    /// - Returns: the stored account, and whether Gemini was not configured before.
+    @discardableResult
+    func setGeminiAccount(_ account: Account) -> (account: Account, wasFirstGeminiAccount: Bool) {
+        let wasFirst = geminiAccounts.isEmpty
+        var stored = account
+        stored.provider = .gemini
+        if let existing = geminiAccounts.first {
+            let sameAccount = existing.organizationId.lowercased() == account.organizationId.lowercased()
+            if sameAccount {
+                // Keep the id (notification state, alias) when the same Google account signs in again
+                stored = existing
+                stored.organizationName = account.organizationName
+                stored.sessionKey = account.sessionKey
+            } else {
+                NotificationManager.shared.resetNotificationStates(for: .gemini, accountId: existing.id)
+            }
+        }
+        geminiAccounts = [stored]
+        AppLog.event(.settings, "Set Gemini account: \(stored.displayName)")
+        postAccountChanged(provider: .gemini)
+        return (stored, wasFirst)
+    }
+
+    func removeGeminiAccount(_ account: Account) {
+        guard geminiAccounts.contains(where: { $0.id == account.id }) else { return }
+        geminiAccounts.removeAll { $0.id == account.id }
+        NotificationManager.shared.resetNotificationStates(for: .gemini, accountId: account.id)
+        AppLog.event(.settings, "Removed Gemini account: \(account.displayName)")
+        postAccountChanged(provider: .gemini)
+    }
+
+    func updateGeminiAccount(_ account: Account, alias: String?) {
+        guard let index = geminiAccounts.firstIndex(where: { $0.id == account.id }) else { return }
+        geminiAccounts[index].alias = alias
+        AppLog.event(.settings, "Renamed Gemini account to: \(self.geminiAccounts[index].displayName)")
     }
 
     // MARK: - Shared Helpers

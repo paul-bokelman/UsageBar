@@ -256,6 +256,22 @@ class KeychainManager {
         return storage.delete(key: "accounts_codex")
     }
 
+    // MARK: - Gemini account list
+
+    @discardableResult
+    func saveGeminiAccounts(_ accounts: [Account]) -> Bool {
+        saveAccountsList(accounts, key: "accounts_gemini")
+    }
+
+    func loadGeminiAccounts() -> [Account]? {
+        loadAccountsList(key: "accounts_gemini")
+    }
+
+    @discardableResult
+    func deleteGeminiAccounts() -> Bool {
+        storage.delete(key: "accounts_gemini")
+    }
+
     // MARK: - 账户列表的 JSON 编解码封装
 
     @discardableResult

@@ -102,7 +102,7 @@
 
 // MARK: - Settings - About
 "settings.about.version" = "版本 %@";
-"settings.about.description" = "在菜单栏追踪 Claude 与 Codex 的用量";
+"settings.about.description" = "在菜单栏追踪 Claude、Codex 与 Gemini 的用量";
 "settings.about.developer" = "开发者";
 "settings.about.license" = "许可证";
 "settings.about.license_value" = "MIT License";
@@ -400,7 +400,7 @@
 "notification.section" = "通知";
 "notification.hint" = "用量达到阈值或重置时发送通知";
 "notification.enable" = "启用用量通知";
-"notification.description" = "Claude 与 Codex 共用这些阈值，每周限制包含所有模型的周限制。";
+"notification.description" = "所有服务共用这些阈值，每周限制包含所有模型的周限制。";
 "notification.threshold_weekly" = "每周限制";
 "notification.threshold_single" = "%d%% 时提醒";
 "notification.threshold_two" = "第一次 %d%% · 第二次 %d%%";
@@ -474,3 +474,22 @@
 "settings.general.codex_announcement_section" = "Codex 重置预告（Beta）";
 "settings.general.codex_announcement_enable" = "显示重置预告徽章";
 "settings.general.codex_announcement_hint" = "仅当 OpenAI 的 Tibo Sottiaux 公开预告了一个尚未到达的全局重置时，才会在 Codex 圆环旁显示一个小徽章——大部分时间不会有任何显示。数据来自第三方社区项目 codex-reset.com（Beta：数据源可能变更或失效）。关闭后将不再向该网站发起任何请求。";
+
+/* Gemini */
+"usage.gemini_title" = "Gemini 用量";
+"usage.gemini_relogin" = "重新登录";
+"gemini_five_hour_limit" = "Gemini 5小时限制";
+"gemini_weekly_limit" = "Gemini 每周限制";
+"account.gemini_accounts" = "Gemini 账户";
+"account.add_gemini_account" = "添加 Gemini 账户";
+"account.gemini_current_account" = "当前 Gemini 账户";
+"account.gemini_session_note" = "已在 UsageBar 内登录 Google。移除账户会让 UsageBar 退出 Google 登录，不影响你的浏览器。";
+"menu.gemini_usage_page" = "Gemini 用量页面";
+"weblogin.gemini_window_title" = "登录 Gemini";
+"weblogin.gemini_waiting_for_login" = "请使用订阅了 Google AI 方案的 Google 账户登录";
+"weblogin.gemini_verifying" = "正在读取 Gemini 用量…";
+"weblogin.gemini_no_usage" = "已登录，但 Gemini 没有返回此账户的用量限制。用量限制适用于 Google AI Plus、Pro 和 Ultra 方案。";
+"gemini.error.signed_out" = "已退出 Google 登录。请重新登录以查看 Gemini 用量。";
+"gemini.error.unavailable" = "无法读取 Gemini 用量，Google 可能更改了 Gemini 网页版。";
+"notification.gemini_session_expired_title" = "Gemini 会话已过期";
+"notification.gemini_session_expired_body" = "请重新登录 Google 以继续监控 Gemini 用量。";

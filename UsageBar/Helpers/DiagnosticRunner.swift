@@ -925,3 +925,96 @@ private func extractSafeResponseHeaders(from response: HTTPURLResponse) -> [Stri
     }
     return safeHeaders
 }
+
+// MARK: - Gemini Runner
+
+/// Gemini diagnostics use the real fetch path (the hidden signed-in usage page), so the
+/// result reflects exactly what the menu bar sees. Nothing secret is reported: the Google
+/// session lives in WebKit cookies, and only the account email (redacted) is listed.
+@MainActor
+final class GeminiDiagnosticRunner: DiagnosticRunner {
+
+    let providerType: ProviderType = .gemini
+    private let settings = UserSettings.shared
+
+    func run() async -> ProviderDiagnosticResult {
+        var credentials: [String: String] = [:]
+        if let account = settings.currentGeminiAccount {
+            credentials["Google Account"] = SensitiveDataRedactor.redactEmail(account.organizationId)
+        }
+        credentials["Auth Path"] = "Google web session (WebKit cookies)"
+
+        let start = Date()
+        let result = await GeminiAPIService.shared.fetchUsageResult()
+        let elapsed = Date().timeIntervalSince(start)
+
+        let success: Bool
+        let errorType: DiagnosticErrorType?
+        let errorDescription: String?
+        let notes: String?
+        let diagnosis: String
+        var suggestions: [String] = []
+
+        switch result {
+        case .success(let data):
+            success = true
+            errorType = nil
+            errorDescription = nil
+            let tier = data.subscriptionTier.flatMap { GeminiUsageData.planName(forTier: $0) ?? $0 } ?? "unknown"
+            notes = "Plan: \(tier); 5-hour: \(data.fiveHour.map { "\(Int($0.percentage))%" } ?? "n/a"); weekly: \(data.weekly.map { "\(Int($0.percentage))%" } ?? "n/a")"
+            diagnosis = "Connection is working properly. The Gemini usage page returned usage data."
+        case .failure(let error):
+            success = false
+            errorDescription = error.localizedDescription
+            switch error {
+            case GeminiFetchError.signedOut:
+                errorType = .authenticationFailed
+                diagnosis = "The Google session inside UsageBar has ended."
+                suggestions = ["Sign in to Gemini again from Settings → Accounts."]
+            case GeminiFetchError.usageUnavailable:
+                errorType = .decodingError
+                diagnosis = "Signed in, but the Gemini usage page did not return usage data. The account may have no Google AI plan with usage limits, or Google changed the Gemini web app."
+                suggestions = ["Open gemini.google.com/usage in a browser to check that usage limits are shown for this account."]
+            case GeminiFetchError.timedOut:
+                errorType = .timeout
+                diagnosis = "The Gemini usage page did not finish loading in time."
+                suggestions = ["Check your network connection and try again."]
+            case UsageError.noCredentials:
+                errorType = .invalidCredentials
+                diagnosis = "No Gemini account is configured."
+                suggestions = ["Add a Gemini account from Settings → Accounts."]
+            default:
+                errorType = .networkError
+                diagnosis = "The Gemini usage request failed."
+                suggestions = ["Check your network connection and try again."]
+            }
+            notes = nil
+        }
+
+        let step = DiagnosticStep(
+            name: "Gemini usage page (gemini.google.com/usage)",
+            success: success,
+            httpStatusCode: nil,
+            responseTime: elapsed,
+            responseType: success ? .json : .unknown,
+            errorType: errorType,
+            errorDescription: errorDescription,
+            responseHeaders: [:],
+            responseBodyPreview: nil,
+            cloudflareChallenge: false,
+            cfMitigated: false,
+            notes: notes
+        )
+
+        return ProviderDiagnosticResult(
+            providerType: .gemini,
+            credentials: credentials,
+            steps: [step],
+            success: success,
+            errorType: errorType,
+            diagnosis: diagnosis,
+            suggestions: suggestions,
+            confidence: .high
+        )
+    }
+}

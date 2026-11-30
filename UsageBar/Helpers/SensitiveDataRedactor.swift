@@ -28,6 +28,15 @@ class SensitiveDataRedactor {
         return "\(prefix)...\(suffix)"
     }
 
+    /// Redacts an email address, keeping the first character and the domain.
+    /// - Example: "someone@example.com" -> "s***@example.com"
+    static func redactEmail(_ email: String) -> String {
+        guard let at = email.firstIndex(of: "@"), at > email.startIndex else {
+            return String(repeating: "*", count: email.count)
+        }
+        return "\(email[email.startIndex])***\(email[at...])"
+    }
+
     /// 脱敏 Session Key
     /// - Parameter key: 原始 Session Key
     /// - Returns: 脱敏后的字符串

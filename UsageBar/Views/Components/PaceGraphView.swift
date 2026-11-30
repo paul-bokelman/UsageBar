@@ -199,10 +199,10 @@ struct PaceGraphView: View {
     ///   codexPrimary 必为5小时窗口，codexSecondary 必为7天窗口
     private static func windowSeconds(for type: LimitType) -> TimeInterval {
         switch type {
-        case .fiveHour, .codexPrimary:
+        case .fiveHour, .codexPrimary, .geminiFiveHour:
             return UsagePaceGraphMath.fiveHourWindow
         case .sevenDay, .opusWeekly, .sonnetWeekly, .extraUsage,
-             .codexSecondary, .codexExtraUsage:
+             .codexSecondary, .codexExtraUsage, .geminiWeekly:
             return UsagePaceGraphMath.sevenDayWindow
         }
     }
@@ -262,7 +262,7 @@ extension PaceGraphView {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: Self.weeklyModelColor(type, $0.percentage))
                 }
-            case .extraUsage, .codexPrimary, .codexSecondary, .codexExtraUsage:
+            case .extraUsage, .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly:
                 return nil
             }
         }
@@ -314,7 +314,45 @@ extension PaceGraphView {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.codexSecondaryColorSwiftUI($0.percentage))
                 }
-            case .codexExtraUsage, .fiveHour, .sevenDay, .extraUsage, .opusWeekly, .sonnetWeekly:
+            case .codexExtraUsage, .fiveHour, .sevenDay, .extraUsage, .opusWeekly, .sonnetWeekly,
+                 .geminiFiveHour, .geminiWeekly:
+                return nil
+            }
+        }
+    }
+
+    /// Gemini limits (5-hour and weekly compute windows)
+    init(
+        geminiUsageData: GeminiUsageData?,
+        activeDisplayTypes: [LimitType],
+        isRefreshing: Bool,
+        showRemainingMode: Bool
+    ) {
+        self.isRefreshing = isRefreshing
+        self.showRemainingMode = showRemainingMode
+        self.weekdaysOnly = UserSettings.shared.paceGraphWeekdaysOnly
+        guard let data = geminiUsageData else {
+            self.points = nil
+            return
+        }
+
+        let placeholder = UserSettings.shared.shouldShowCustomPlaceholderInPopover
+            ? GeminiUsageData.LimitData(percentage: 0, resetsAt: nil)
+            : nil
+
+        self.points = activeDisplayTypes.compactMap { type in
+            switch type {
+            case .geminiFiveHour:
+                return (data.fiveHour ?? placeholder).map {
+                    Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
+                          color: UsageColorScheme.geminiFiveHourColorSwiftUI($0.percentage))
+                }
+            case .geminiWeekly:
+                return (data.weekly ?? placeholder).map {
+                    Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
+                          color: UsageColorScheme.geminiWeeklyColorSwiftUI($0.percentage))
+                }
+            default:
                 return nil
             }
         }

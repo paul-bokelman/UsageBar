@@ -102,7 +102,7 @@
 
 // MARK: - Settings - About
 "settings.about.version" = "Version %@";
-"settings.about.description" = "Suivre l'utilisation de Claude et Codex dans la barre des menus";
+"settings.about.description" = "Suivre l'utilisation de Claude, Codex et Gemini dans la barre des menus";
 "settings.about.developer" = "Développeur";
 "settings.about.license" = "Licence";
 "settings.about.license_value" = "Licence MIT";
@@ -400,7 +400,7 @@
 "notification.section" = "Notifications";
 "notification.hint" = "Être notifié lorsque l'utilisation atteint un seuil ou est réinitialisée";
 "notification.enable" = "Activer les notifications d'utilisation";
-"notification.description" = "Les seuils sont communs à Claude et Codex, et les limites hebdomadaires incluent toutes les limites hebdomadaires par modèle.";
+"notification.description" = "Les seuils sont communs à tous les fournisseurs, et les limites hebdomadaires incluent toutes les limites hebdomadaires par modèle.";
 "notification.threshold_weekly" = "Limites hebdomadaires";
 "notification.threshold_single" = "Notifier à %d %%";
 "notification.threshold_two" = "Premier à %d %% · Second à %d %%";
@@ -474,3 +474,22 @@
 "settings.general.codex_announcement_section" = "Annonce de réinitialisation Codex (Beta)";
 "settings.general.codex_announcement_enable" = "Afficher le badge d'annonce de réinitialisation";
 "settings.general.codex_announcement_hint" = "Affiche un petit badge à côté de l'anneau Codex uniquement lorsque Tibo Sottiaux d'OpenAI a publiquement annoncé une réinitialisation globale encore à venir — la plupart du temps, il n'y a rien à afficher. Les données proviennent de codex-reset.com, un projet communautaire indépendant (Beta : la source peut changer ou disparaître). Désactiver cette option arrête toute requête vers ce site.";
+
+/* Gemini */
+"usage.gemini_title" = "Utilisation de Gemini";
+"usage.gemini_relogin" = "Se reconnecter";
+"gemini_five_hour_limit" = "Limite Gemini sur 5 heures";
+"gemini_weekly_limit" = "Limite hebdomadaire Gemini";
+"account.gemini_accounts" = "Compte Gemini";
+"account.add_gemini_account" = "Ajouter un compte Gemini";
+"account.gemini_current_account" = "Compte Gemini actuel";
+"account.gemini_session_note" = "Connecté à Google dans UsageBar. Supprimer le compte déconnecte UsageBar de Google ; votre navigateur n'est pas affecté.";
+"menu.gemini_usage_page" = "Page d'utilisation Gemini";
+"weblogin.gemini_window_title" = "Se connecter à Gemini";
+"weblogin.gemini_waiting_for_login" = "Connectez-vous avec le compte Google associé à votre forfait Google AI";
+"weblogin.gemini_verifying" = "Lecture de votre utilisation de Gemini…";
+"weblogin.gemini_no_usage" = "Connecté, mais Gemini n'indique aucune limite d'utilisation pour ce compte. Les limites concernent les forfaits Google AI Plus, Pro et Ultra.";
+"gemini.error.signed_out" = "Déconnecté de Google. Reconnectez-vous pour voir l'utilisation de Gemini.";
+"gemini.error.unavailable" = "Impossible de lire l'utilisation de Gemini. Google a peut-être modifié l'application web Gemini.";
+"notification.gemini_session_expired_title" = "Session Gemini expirée";
+"notification.gemini_session_expired_body" = "Reconnectez-vous à Google pour continuer à suivre votre utilisation de Gemini.";

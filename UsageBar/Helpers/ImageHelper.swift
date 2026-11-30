@@ -117,3 +117,54 @@ enum ImageHelper {
             .withSymbolConfiguration(config)
     }
 }
+
+// MARK: - Gemini mark
+
+extension ImageHelper {
+    /// The four-point sparkle path in a unit square (0...1), concave sides like Gemini's mark.
+    static func geminiSparklePath(in rect: NSRect) -> NSBezierPath {
+        let cx = rect.midX, cy = rect.midY
+        let rx = rect.width / 2, ry = rect.height / 2
+        let top = NSPoint(x: cx, y: cy + ry)
+        let right = NSPoint(x: cx + rx, y: cy)
+        let bottom = NSPoint(x: cx, y: cy - ry)
+        let left = NSPoint(x: cx - rx, y: cy)
+        let center = NSPoint(x: cx, y: cy)
+        // Control points pulled toward the centre give the pinched, curved sides
+        let pull: CGFloat = 0.08
+        func toward(_ a: NSPoint) -> NSPoint {
+            NSPoint(x: center.x + (a.x - center.x) * pull, y: center.y + (a.y - center.y) * pull)
+        }
+        let path = NSBezierPath()
+        path.move(to: top)
+        path.curve(to: right, controlPoint1: toward(top), controlPoint2: toward(right))
+        path.curve(to: bottom, controlPoint1: toward(right), controlPoint2: toward(bottom))
+        path.curve(to: left, controlPoint1: toward(bottom), controlPoint2: toward(left))
+        path.curve(to: top, controlPoint1: toward(left), controlPoint2: toward(top))
+        path.close()
+        return path
+    }
+
+    /// Gemini brand icon drawn in code (no bundled asset). Template mode draws a solid sparkle.
+    static func createGeminiIcon(size: CGFloat, isTemplate: Bool) -> NSImage {
+        let targetSize = NSSize(width: size, height: size)
+        let image = NSImage(size: targetSize, flipped: false) { rect in
+            let inset = rect.insetBy(dx: rect.width * 0.06, dy: rect.height * 0.06)
+            let path = geminiSparklePath(in: inset)
+            if isTemplate {
+                NSColor.black.setFill()
+                path.fill()
+            } else {
+                let gradient = NSGradient(colors: [
+                    NSColor(red: 71/255.0, green: 150/255.0, blue: 227/255.0, alpha: 1),
+                    NSColor(red: 145/255.0, green: 119/255.0, blue: 199/255.0, alpha: 1),
+                    NSColor(red: 202/255.0, green: 102/255.0, blue: 115/255.0, alpha: 1)
+                ])
+                gradient?.draw(in: path, angle: -45)
+            }
+            return true
+        }
+        image.isTemplate = isTemplate
+        return image
+    }
+}

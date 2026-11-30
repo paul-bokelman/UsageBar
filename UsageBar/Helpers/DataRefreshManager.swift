@@ -20,6 +20,8 @@ class DataRefreshManager: ObservableObject {
     private let apiService = ClaudeAPIService()
     /// Codex API 服务实例
     private let codexApiService = CodexAPIService()
+    /// Gemini usage reader (hidden signed-in web page)
+    private let geminiApiService = GeminiAPIService.shared
     /// Codex 重置预告服务实例（Beta，第三方数据源）——独立于用量刷新链路
     private let codexAnnouncementService = CodexResetAnnouncementService()
     /// 定时器管理器
@@ -48,6 +50,12 @@ class DataRefreshManager: ObservableObject {
     /// 失败静默契约：无论「没有预告」「网络失败」「解析失败」「功能已关闭」，UI 表现都必须是 nil，
     /// 逐像素一致，绝不打扰用户（见项目计划文档）。
     @Published var codexResetAnnouncement: CodexResetAnnouncement?
+    /// Gemini usage (nil when no Gemini account or the fetch failed)
+    @Published var geminiUsageData: GeminiUsageData?
+    /// Gemini error message, independent of Claude/Codex
+    @Published var geminiErrorMessage: String?
+    /// Whether geminiErrorMessage needs the user to sign in again
+    @Published var geminiErrorRequiresAuthAction = false
     /// 刷新状态管理器
     let refreshState = RefreshState()
 
@@ -78,6 +86,24 @@ class DataRefreshManager: ObservableObject {
     private var claudeBackoff = UsageFetchBackoffPolicy.State.initial
     /// Codex 用量拉取的失败退避状态
     private var codexBackoff = UsageFetchBackoffPolicy.State.initial
+    /// Gemini fetch backoff state
+    private var geminiBackoff = UsageFetchBackoffPolicy.State.initial
+    /// Gemini session-expired notification already sent for this sign-in
+    private var geminiSessionExpiredNotified = false
+
+    private var shouldFetchGeminiUsage: Bool {
+        #if DEBUG
+        if settings.debugModeEnabled
+            && settings.displayMode == .custom
+            && !settings.customDisplayMenuBarOnly
+            && !settings.customDisplayTypes.contains(where: { $0.provider == .gemini }) {
+            return false
+        }
+        return settings.debugModeEnabled || settings.hasValidGeminiCredentials
+        #else
+        return settings.hasValidGeminiCredentials
+        #endif
+    }
 
     private var shouldFetchClaudeUsage: Bool {
         #if DEBUG
@@ -140,6 +166,7 @@ class DataRefreshManager: ObservableObject {
     func fetchUsage(bypassBackoff: Bool = false) {
         let claudeEnabled = shouldFetchClaudeUsage
         let codexEnabled = shouldFetchCodexUsage
+        let geminiEnabled = shouldFetchGeminiUsage
 
         if !claudeEnabled {
             clearClaudeUsageState()
@@ -147,8 +174,11 @@ class DataRefreshManager: ObservableObject {
         if !codexEnabled {
             clearCodexUsageState()
         }
+        if !geminiEnabled {
+            clearGeminiUsageState()
+        }
 
-        guard claudeEnabled || codexEnabled else {
+        guard claudeEnabled || codexEnabled || geminiEnabled else {
             isLoading = false
             endRefreshAnimationWithMinimumDuration { }
             errorMessage = UsageError.noCredentials.localizedDescription
@@ -159,9 +189,10 @@ class DataRefreshManager: ObservableObject {
         let now = Date()
         let fetchClaude = claudeEnabled && (bypassBackoff || isBackoffElapsed(for: .claude, now: now))
         let fetchCodex = codexEnabled && (bypassBackoff || isBackoffElapsed(for: .codex, now: now))
+        let fetchGemini = geminiEnabled && (bypassBackoff || isBackoffElapsed(for: .gemini, now: now))
 
-        // 两个 Provider 都在退避期内：整次自动刷新跳过，保留缓存数据和错误提示
-        guard fetchClaude || fetchCodex else { return }
+        // 所有 Provider 都在退避期内：整次自动刷新跳过，保留缓存数据和错误提示
+        guard fetchClaude || fetchCodex || fetchGemini else { return }
 
         isLoading = true
         markRequestIssued(at: now)
@@ -174,6 +205,10 @@ class DataRefreshManager: ObservableObject {
             codexErrorMessage = nil
             codexErrorRequiresAuthAction = false
         }
+        if fetchGemini {
+            geminiErrorMessage = nil
+            geminiErrorRequiresAuthAction = false
+        }
 
         // Claude 与 Codex 并发拉取：两个子任务立即启动，结果在 MainActor 上顺序 await 合并
         // （审计报告 4.2：替代 DispatchGroup + 跨线程共享可变结果变量的旧写法）
@@ -181,10 +216,13 @@ class DataRefreshManager: ObservableObject {
             fetchClaude ? Task { await self.apiService.fetchUsageResult() } : nil
         let codexTask: Task<Result<CodexUsageData, Error>, Never>? =
             fetchCodex ? Task { await self.codexApiService.fetchUsageResult() } : nil
+        let geminiTask: Task<Result<GeminiUsageData, Error>, Never>? =
+            fetchGemini ? Task { await self.geminiApiService.fetchUsageResult() } : nil
 
         Task { @MainActor [weak self] in
             let claudeResult = await claudeTask?.value
             let codexResult = await codexTask?.value
+            let geminiResult = await geminiTask?.value
 
             guard let self = self else { return }
             self.isLoading = false
@@ -213,6 +251,20 @@ class DataRefreshManager: ObservableObject {
             } else if !codexEnabled {
                 // 仅在未配置 Codex 时清理；因退避跳过时要保留错误提示
                 self.clearCodexUsageState()
+            }
+
+            if fetchGemini {
+                switch geminiResult {
+                case .success(let gemini):
+                    monitoringUtilizations[.gemini] = gemini.maxUtilization
+                    self.processGeminiSuccess(gemini)
+                case .failure(let error):
+                    self.presentGeminiFailure(error)
+                case .none:
+                    self.clearGeminiUsageState()
+                }
+            } else if !geminiEnabled {
+                self.clearGeminiUsageState()
             }
 
             // 处理 Claude 结果
@@ -262,7 +314,7 @@ class DataRefreshManager: ObservableObject {
     /// 判断错误是否需要用户去设置里处理认证信息（区别于限流/网络等可自愈的瞬时错误）
     private func requiresAuthAction(_ error: Error) -> Bool {
         switch error {
-        case UsageError.unauthorized, UsageError.sessionExpired, UsageError.noCredentials:
+        case UsageError.unauthorized, UsageError.sessionExpired, UsageError.noCredentials, GeminiFetchError.signedOut:
             return true
         default:
             return false
@@ -278,6 +330,84 @@ class DataRefreshManager: ObservableObject {
         }
         lastCodexResetsAt = nil
         cancelCodexResetVerification()
+    }
+
+    private func clearGeminiUsageState(clearError: Bool = true) {
+        geminiUsageData = nil
+        refreshState.lastSuccessAt[.gemini] = nil
+        if clearError {
+            geminiErrorMessage = nil
+            geminiErrorRequiresAuthAction = false
+        }
+    }
+
+    private func processGeminiSuccess(_ data: GeminiUsageData) {
+        recordFetchSuccess(for: .gemini)
+        let previous = geminiUsageData
+        geminiUsageData = data
+        geminiErrorMessage = nil
+        geminiErrorRequiresAuthAction = false
+        geminiSessionExpiredNotified = false
+        NotificationManager.shared.checkAndNotify(geminiUsageData: data, previousData: previous)
+    }
+
+    private func presentGeminiFailure(_ error: Error) {
+        if case UsageError.requestCancelled = error { return }
+        AppLog.warning(.refresh, "Gemini refresh failed: \(error.localizedDescription)")
+        recordFetchFailure(error, for: .gemini)
+        geminiErrorMessage = error.localizedDescription
+        geminiErrorRequiresAuthAction = requiresAuthAction(error)
+        if case GeminiFetchError.signedOut = error {
+            clearGeminiUsageState(clearError: false)
+            if !geminiSessionExpiredNotified {
+                geminiSessionExpiredNotified = true
+                NotificationManager.shared.sendGeminiSessionExpiredNotification()
+            }
+        }
+    }
+
+    /// Refreshes only Gemini (Gemini ring click, sign-in completion).
+    func handleGeminiOnlyRefresh() {
+        guard shouldFetchGeminiUsage else {
+            clearGeminiUsageState()
+            return
+        }
+        let now = Date()
+        if let lastManual = lastManualRefreshTime,
+           now.timeIntervalSince(lastManual) < 10 { return }
+        lastManualRefreshTime = now
+        refreshAnimationStartTime = now
+        refreshState.refreshingProvider = .gemini
+        refreshState.isRefreshing = true
+        refreshState.canRefresh = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            self?.refreshState.canRefresh = true
+        }
+        fetchGeminiOnly()
+    }
+
+    private func fetchGeminiOnly() {
+        guard shouldFetchGeminiUsage else {
+            clearGeminiUsageState()
+            return
+        }
+        isLoading = true
+        geminiErrorMessage = nil
+        geminiErrorRequiresAuthAction = false
+        markRequestIssued()
+
+        geminiApiService.fetchUsage { [weak self] result in
+            guard let self else { return }
+            self.isLoading = false
+            self.endRefreshAnimationWithMinimumDuration { }
+            switch result {
+            case .success(let data):
+                self.processGeminiSuccess(data)
+                self.settings.updateSmartMonitoringMode(providerUtilizations: [.gemini: data.maxUtilization])
+            case .failure(let error):
+                self.presentGeminiFailure(error)
+            }
+        }
     }
 
     private func monitoringUtilization(for codex: CodexUsageData) -> Double? {
@@ -821,11 +951,22 @@ class DataRefreshManager: ObservableObject {
                 fetchCodexOnly()
             }
 
+        case .gemini:
+            geminiBackoff = .initial
+            geminiSessionExpiredNotified = false
+            geminiApiService.resetSession()
+            clearGeminiUsageState()
+            if shouldFetchGeminiUsage {
+                fetchGeminiOnly()
+            }
+
         case .none:
             claudeBackoff = .initial
             codexBackoff = .initial
+            geminiBackoff = .initial
             clearClaudeUsageState()
             clearCodexUsageState()
+            clearGeminiUsageState()
             NotificationManager.shared.resetAllNotificationStates()
             fetchUsage()
         }
@@ -866,13 +1007,18 @@ class DataRefreshManager: ObservableObject {
     // MARK: - Fetch Backoff
 
     private func backoffState(for provider: ProviderType) -> UsageFetchBackoffPolicy.State {
-        provider == .claude ? claudeBackoff : codexBackoff
+        switch provider {
+        case .claude: return claudeBackoff
+        case .codex: return codexBackoff
+        case .gemini: return geminiBackoff
+        }
     }
 
     private func setBackoffState(_ state: UsageFetchBackoffPolicy.State, for provider: ProviderType) {
         switch provider {
         case .claude: claudeBackoff = state
         case .codex: codexBackoff = state
+        case .gemini: geminiBackoff = state
         }
     }
 
@@ -900,8 +1046,11 @@ class DataRefreshManager: ObservableObject {
             return .serverError
         case UsageError.cloudflareBlocked:
             return .serverError
-        case UsageError.networkError:
+        case UsageError.networkError, GeminiFetchError.timedOut:
             return .network
+        case GeminiFetchError.usageUnavailable:
+            // Usually a Gemini web deploy changed the page; don't hammer it every minute
+            return .serverError
         default:
             return nil
         }

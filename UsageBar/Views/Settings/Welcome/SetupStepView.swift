@@ -22,7 +22,7 @@ struct SetupStepView: View {
 
     /// 判断是否应该禁用某个checkbox
     private func shouldDisableCheckbox(for limitType: LimitType) -> Bool {
-        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary]
+        let circularTypes: Set<LimitType> = [.fiveHour, .sevenDay, .codexPrimary, .codexSecondary, .geminiFiveHour, .geminiWeekly]
 
         // 如果这是最后一个选中的圆形图标，则禁用
         if circularTypes.contains(limitType) {
@@ -111,6 +111,12 @@ struct SetupStepView: View {
 
                                 browserLoginButton(provider: .codex) {
                                     WebLoginWindowManager.shared.showCodexLoginWindow { _ in
+                                        onLoginSucceeded()
+                                    }
+                                }
+
+                                browserLoginButton(provider: .gemini) {
+                                    WebLoginWindowManager.shared.showGeminiLoginWindow { _ in
                                         onLoginSucceeded()
                                     }
                                 }
@@ -446,6 +452,9 @@ struct SetupStepView: View {
             } else {
                 Image(systemName: "chevron.left.forwardslash.chevron.right").frame(width: size, height: size)
             }
+        case .gemini:
+            Image(nsImage: ImageHelper.createGeminiIcon(size: size, isTemplate: false))
+                .resizable().frame(width: size, height: size)
         }
     }
 

@@ -309,6 +309,60 @@ enum UsageColorScheme {
         }
     }
 
+    // MARK: - Gemini 5-hour (rose → deep rose → wine, circular)
+    // Warm hues keep Gemini apart from Claude (green/purple) and Codex (teal/blue).
+
+    private static func geminiFiveHourRGB(_ percentage: Double) -> (Double, Double, Double) {
+        if percentage < 70 { return (244, 114, 182) }      // #F472B6 rose
+        else if percentage < 90 { return (219, 39, 119) }  // #DB2777 deep rose
+        else { return (157, 23, 77) }                      // #9D174D wine
+    }
+
+    static func geminiFiveHourColor(_ percentage: Double) -> NSColor {
+        let (r, g, b) = geminiFiveHourRGB(percentage)
+        return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
+    }
+
+    static func geminiFiveHourColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        let (r, g, b) = geminiFiveHourRGB(percentage)
+        return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
+    }
+
+    static func geminiFiveHourColorAdaptive(_ percentage: Double, for statusButton: NSStatusBarButton? = nil) -> NSColor {
+        let baseColor = geminiFiveHourColor(percentage)
+        return isDarkMode(for: statusButton) ? baseColor.adjustedForDarkMode() : baseColor
+    }
+
+    // MARK: - Gemini weekly (amber → dark amber → brown, dashed circle)
+
+    private static func geminiWeeklyRGB(_ percentage: Double) -> (Double, Double, Double) {
+        if percentage < 70 { return (251, 191, 36) }       // #FBBF24 amber
+        else if percentage < 90 { return (217, 119, 6) }   // #D97706 dark amber
+        else { return (146, 64, 14) }                      // #92400E brown
+    }
+
+    static func geminiWeeklyColor(_ percentage: Double) -> NSColor {
+        let (r, g, b) = geminiWeeklyRGB(percentage)
+        return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
+    }
+
+    static func geminiWeeklyColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        let (r, g, b) = geminiWeeklyRGB(percentage)
+        return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
+    }
+
+    static func geminiWeeklyColorAdaptive(_ percentage: Double, for statusButton: NSStatusBarButton? = nil) -> NSColor {
+        let baseColor = geminiWeeklyColor(percentage)
+        return isDarkMode(for: statusButton) ? baseColor.adjustedForDarkMode() : baseColor
+    }
+
+    /// Gemini brand accent for headers and icons (the blue → violet → rose sparkle gradient).
+    static let geminiBrandGradient: [Color] = [
+        Color(red: 71/255.0, green: 150/255.0, blue: 227/255.0),   // #4796E3
+        Color(red: 145/255.0, green: 119/255.0, blue: 199/255.0),  // #9177C7
+        Color(red: 202/255.0, green: 102/255.0, blue: 115/255.0)   // #CA6673
+    ]
+
     // MARK: - Codex Extra Usage 配色（金色 credits，六边形）
 
     /// Codex 点数徽章配色：只有「充足」和「已耗尽」两种。

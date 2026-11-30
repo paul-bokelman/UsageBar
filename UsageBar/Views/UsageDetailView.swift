@@ -24,6 +24,10 @@ struct UsageDetailView: View {
     @Binding var codexNeedsRelogin: Bool
     /// Codex 官方重置预告（Beta，第三方数据源 codex-reset.com）；nil 表示无预告或功能已关闭
     @Binding var codexResetAnnouncement: CodexResetAnnouncement?
+    @Binding var geminiUsageData: GeminiUsageData?
+    @Binding var geminiErrorMessage: String?
+    /// Gemini error needs a fresh Google sign-in
+    @Binding var geminiErrorRequiresAuthAction: Bool
     @ObservedObject var refreshState: RefreshState
     /// 菜单操作回调
     var onMenuAction: ((MenuAction) -> Void)? = nil
@@ -52,6 +56,8 @@ struct UsageDetailView: View {
     @State var claudeAnimationType: LoadingAnimationType = .rainbow
     // Codex 列加载动画类型（独立）
     @State var codexAnimationType: LoadingAnimationType = .rainbow
+    // Gemini column loading animation
+    @State var geminiAnimationType: LoadingAnimationType = .rainbow
 
     /// 菜单操作类型
     enum MenuAction {
@@ -66,6 +72,9 @@ struct UsageDetailView: View {
         case refreshClaude
         case refreshCodex
         case codexRelogin
+        case refreshGemini
+        case geminiRelogin
+        case geminiUsagePage
     }
     
     // 用于动画的状态（改为从外部传入，避免每次重建视图时重置）
@@ -89,15 +98,33 @@ struct UsageDetailView: View {
     
     // MARK: - Body
 
-    private var isMultiProviderActive: Bool {
-        UserSettings.shared.isMultiProviderActive
-            && (codexUsageData != nil || codexErrorMessage != nil || UserSettings.shared.hasValidCodexCredentials)
+    /// Provider columns shown in the popover, in display order.
+    private var visibleProviders: [ProviderType] {
+        let settings = UserSettings.shared
+        var providers = settings.activeProviders.filter { provider in
+            switch provider {
+            case .claude:
+                return true
+            case .codex:
+                return codexUsageData != nil || codexErrorMessage != nil || settings.hasValidCodexCredentials
+            case .gemini:
+                return geminiUsageData != nil || geminiErrorMessage != nil || settings.hasValidGeminiCredentials
+            }
+        }
+        if providers.isEmpty {
+            if codexUsageData != nil || codexErrorMessage != nil {
+                providers = [.codex]
+            } else if geminiUsageData != nil || geminiErrorMessage != nil {
+                providers = [.gemini]
+            } else {
+                providers = [.claude]
+            }
+        }
+        return providers
     }
 
-    private var isCodexOnlyActive: Bool {
-        !isMultiProviderActive
-            && ((!UserSettings.shared.hasValidCredentials && UserSettings.shared.hasValidCodexCredentials)
-                || (usageData == nil && (codexUsageData != nil || codexErrorMessage != nil)))
+    private var isMultiProviderActive: Bool {
+        visibleProviders.count >= 2
     }
 
     private var isClaudeRefreshing: Bool {
@@ -118,66 +145,57 @@ struct UsageDetailView: View {
             .filter { $0.provider == .codex }
     }
 
-    /// 根据活动类型数量计算动态高度（单 Provider 模式）
-    private var dynamicHeight: CGFloat {
-        let activeCount = activeDisplayTypes.count
-
-        // 统一使用动态计算，确保底部边距一致
-        // 基础高度：圆环、标题、上下边距等固定内容的总高度
-        // 每行实际高度：文字(12pt) + vertical padding(12pt) + 背景高度 ≈ 26pt
-        // 行间距：5pt
-        let baseHeight: CGFloat = 190
-        let rowHeight: CGFloat = 26
-        let spacing: CGFloat = 5
-
-        // 单限制固定显示2行，双限制和3+限制显示对应行数
-        let rowCount = activeCount == 1 ? 2 : activeCount
-        let textHeight = CGFloat(rowCount) * rowHeight + CGFloat(max(0, rowCount - 1)) * spacing
-
-        return baseHeight + textHeight
+    private var activeGeminiDisplayTypes: [LimitType] {
+        guard let gemini = geminiUsageData else { return [] }
+        return UserSettings.shared.getActiveDisplayTypes(usageData: nil, geminiUsageData: gemini)
+            .filter { $0.provider == .gemini }
     }
 
-    /// Codex-only 模式的动态高度
-    private var codexOnlyHeight: CGFloat {
-        let activeCount = activeCodexDisplayTypes.count
-        let baseHeight: CGFloat = 190
-        let rowHeight: CGFloat = 26
-        let spacing: CGFloat = 5
-        let rowCount = activeCount == 1 ? 2 : max(activeCount, codexUsageData == nil ? 0 : 1)
-        let textHeight = CGFloat(rowCount) * rowHeight + CGFloat(max(0, rowCount - 1)) * spacing
-
-        return baseHeight + textHeight
+    private func activeTypeCount(for provider: ProviderType) -> Int {
+        switch provider {
+        case .claude: return activeDisplayTypes.count
+        case .codex: return activeCodexDisplayTypes.count
+        case .gemini: return activeGeminiDisplayTypes.count
+        }
     }
 
-    /// 双 Provider 模式的动态高度（取两列最大行数）
+    private func hasData(for provider: ProviderType) -> Bool {
+        switch provider {
+        case .claude: return usageData != nil
+        case .codex: return codexUsageData != nil
+        case .gemini: return geminiUsageData != nil
+        }
+    }
+
+    /// Limit rows a column shows. A single limit shows two info rows; a missing column
+    /// reserves two rows for its loading/error state in the multi-column layout.
+    private func rowCount(for provider: ProviderType, inMultiColumn: Bool) -> Int {
+        let count = activeTypeCount(for: provider)
+        let present = hasData(for: provider)
+        if inMultiColumn {
+            guard present else { return 2 }
+            if provider == .claude { return count == 1 ? 2 : max(count, 1) }
+            return max(count, 1)
+        }
+        if count == 1 { return 2 }
+        if provider == .claude { return count }
+        return max(count, present ? 1 : 0)
+    }
+
+    private func height(forRows rowCount: Int) -> CGFloat {
+        // Base: ring, title, margins. Each row ≈ 26pt with 5pt spacing.
+        let rowHeight: CGFloat = 26
+        let spacing: CGFloat = 5
+        return 190 + CGFloat(rowCount) * rowHeight + CGFloat(max(0, rowCount - 1)) * spacing
+    }
+
     private var multiProviderHeight: CGFloat {
-        let claudeRowCount: Int
-        if let data = usageData {
-            let types = UserSettings.shared.getActiveDisplayTypes(usageData: data)
-                .filter { $0.provider == .claude }
-            claudeRowCount = types.count == 1 ? 2 : max(types.count, 1)
-        } else {
-            claudeRowCount = 2
-        }
-
-        let codexRowCount: Int
-        if let codex = codexUsageData {
-            let types = UserSettings.shared.getActiveDisplayTypes(usageData: nil, codexUsageData: codex)
-                .filter { $0.provider == .codex }
-            codexRowCount = max(types.count, 1)
-        } else {
-            codexRowCount = 2
-        }
-
-        let maxRows = max(claudeRowCount, codexRowCount)
-        let rowHeight: CGFloat = 26
-        let spacing: CGFloat = 5
-        let rowsHeight = CGFloat(maxRows) * rowHeight + CGFloat(max(0, maxRows - 1)) * spacing
-        return 190 + rowsHeight
+        let maxRows = visibleProviders.map { rowCount(for: $0, inMultiColumn: true) }.max() ?? 2
+        return height(forRows: maxRows)
     }
 
     private var contentSpacing: CGFloat {
-        let visibleTypeCount = isCodexOnlyActive ? activeCodexDisplayTypes.count : activeDisplayTypes.count
+        let visibleTypeCount = activeTypeCount(for: visibleProviders.first ?? .claude)
         return visibleTypeCount >= 2 ? 10 : 16
     }
 
@@ -185,18 +203,17 @@ struct UsageDetailView: View {
         max(35, multiProviderHeight - 28)
     }
 
+    private static let columnWidth: CGFloat = 290
+
     private var contentWidth: CGFloat {
-        isMultiProviderActive ? 580 : 290
+        Self.columnWidth * CGFloat(visibleProviders.count)
     }
 
     private var contentHeight: CGFloat {
         if isMultiProviderActive {
             return multiProviderHeight
         }
-        if isCodexOnlyActive {
-            return codexOnlyHeight
-        }
-        return dynamicHeight
+        return height(forRows: rowCount(for: visibleProviders.first ?? .claude, inMultiColumn: false))
     }
 
     /// 标题旁小叹号要说明的错误；nil 表示不显示
@@ -209,6 +226,9 @@ struct UsageDetailView: View {
         case .codex:
             guard codexUsageData != nil, !codexErrorRequiresAuthAction, !codexNeedsRelogin else { return nil }
             return codexErrorMessage
+        case .gemini:
+            guard geminiUsageData != nil, !geminiErrorRequiresAuthAction else { return nil }
+            return geminiErrorMessage
         }
     }
 
@@ -585,6 +605,11 @@ struct UsageDetailView: View {
                         Label(L.Menu.claudeStatus, systemImage: "safari")
                     }
                 }
+                if !UserSettings.shared.geminiAccounts.isEmpty {
+                    Button(action: { onMenuAction?(.geminiUsagePage) }) {
+                        Label(L.Menu.geminiUsagePage, systemImage: "sparkle")
+                    }
+                }
                 if !UserSettings.shared.codexAccounts.isEmpty {
                     Button(action: { onMenuAction?(.codexStatus) }) {
                         Label(L.Menu.codexStatus, systemImage: "safari.fill")
@@ -624,6 +649,10 @@ struct UsageDetailView: View {
                     Image(systemName: "chart.pie.fill")
                         .foregroundColor(.blue)
                 }
+            } else if provider == .gemini {
+                Image(nsImage: ImageHelper.createGeminiIcon(size: headerIconSize, isTemplate: false))
+                    .resizable()
+                    .frame(width: headerIconSize, height: headerIconSize)
             } else if let icon = ImageHelper.createCodexIcon(size: headerIconSize) {
                 Image(nsImage: icon)
                     .resizable()
@@ -632,7 +661,7 @@ struct UsageDetailView: View {
 
             // 标题与其后的状态标记视觉上是一组，间距收紧到 4pt，给重置预告的文字留出宽度
             HStack(spacing: 4) {
-                Text(provider == .claude ? L.Usage.title : L.Usage.codexTitle)
+                Text(title(for: provider))
                     .font(.headline)
                     // 标题优先完整显示，挤不下时由重置预告的文字缩小让位
                     .layoutPriority(1)
@@ -644,6 +673,17 @@ struct UsageDetailView: View {
                 // 重置预告放在标题行：高度固定，出现/消失都不挤动下方图表，圆环与线性图共用同一位置
                 if provider == .codex, let announcement = codexResetAnnouncement {
                     CodexResetAnnouncementBadge(announcement: announcement)
+                }
+
+                if provider == .gemini, let tier = geminiUsageData?.subscriptionTier,
+                   let plan = GeminiUsageData.planName(forTier: tier) {
+                    Text(plan.replacingOccurrences(of: "Google AI ", with: ""))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.gray.opacity(0.15)))
+                        .help(plan)
                 }
             }
             // 高于 Spacer：放得下时整组不被 Spacer 分走宽度
@@ -764,68 +804,124 @@ struct UsageDetailView: View {
         }
     }
 
-    private var singleProviderBody: some View {
+    private func title(for provider: ProviderType) -> String {
+        switch provider {
+        case .claude: return L.Usage.title
+        case .codex: return L.Usage.codexTitle
+        case .gemini: return L.Usage.geminiTitle
+        }
+    }
+
+    @ViewBuilder
+    private func mainContent(for provider: ProviderType) -> some View {
+        switch provider {
+        case .claude: claudeMainContent
+        case .codex: codexOnlyMainContent(codex: codexUsageData)
+        case .gemini: geminiMainContent
+        }
+    }
+
+    @ViewBuilder
+    private var geminiMainContent: some View {
+        if let gemini = geminiUsageData {
+            GeminiColumnView(
+                geminiUsageData: gemini,
+                showRemainingMode: $showRemainingMode,
+                refreshState: refreshState,
+                animationType: $geminiAnimationType,
+                rotationAngle: $rotationAngle,
+                onRefresh: { onMenuAction?(.refreshGemini) },
+                onAnimationHint: { showAnimationHint($0, provider: .gemini) },
+                onToggleRemainingMode: toggleRemainingMode
+            )
+        } else if let error = geminiErrorMessage {
+            VStack(spacing: 12) {
+                Image(systemName: geminiErrorRequiresAuthAction ? "lock.open.trianglebadge.exclamationmark.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 40))
+                    .foregroundColor(.orange)
+                Text(error)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(.secondary)
+
+                if geminiErrorRequiresAuthAction {
+                    Button(action: { onMenuAction?(.geminiRelogin) }) {
+                        Label(L.Usage.geminiRelogin, systemImage: "arrow.counterclockwise.circle.fill")
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 8)
+                            .background(Color.blue)
+                            .foregroundColor(.white)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button(action: { onMenuAction?(.accounts) }) {
+                        Label(L.Usage.runDiagnostic, systemImage: "stethoscope")
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Color.orange)
+                            .foregroundColor(.white)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding()
+        } else {
+            VStack(spacing: 12) {
+                ProgressView()
+                    .scaleEffect(1.2)
+                Text(L.Usage.loading)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            .frame(height: 100)
+        }
+    }
+
+    private func singleColumnBody(_ provider: ProviderType) -> some View {
         VStack(spacing: contentSpacing) {
             VStack(spacing: contentSpacing) {
-                headerView(provider: .claude, showsControls: true)
-                claudeMainContent
+                headerView(provider: provider, showsControls: true)
+                mainContent(for: provider)
             }
-            .offset(y: isAnimationHintVisible(for: .claude) ? -18 : 0)
+            .offset(y: isAnimationHintVisible(for: provider) ? -18 : 0)
 
-            animationHintView(for: .claude)
+            animationHintView(for: provider)
             updateNotificationView
             Spacer()
         }
     }
 
-    private func codexOnlyBody(codex: CodexUsageData?) -> some View {
-        VStack(spacing: contentSpacing) {
-            VStack(spacing: contentSpacing) {
-                headerView(provider: .codex, showsControls: true)
-                codexOnlyMainContent(codex: codex)
-            }
-            .offset(y: isAnimationHintVisible(for: .codex) ? -18 : 0)
-
-            animationHintView(for: .codex)
-            updateNotificationView
-            Spacer()
-        }
-    }
-
-    private func multiProviderBody(codex: CodexUsageData?) -> some View {
-        VStack(spacing: contentSpacing) {
+    private var multiProviderBody: some View {
+        let providers = visibleProviders
+        return VStack(spacing: contentSpacing) {
             HStack(alignment: .top, spacing: 0) {
-                VStack(spacing: contentSpacing) {
-                    ZStack(alignment: .bottom) {
-                        VStack(spacing: contentSpacing) {
-                            headerView(provider: .claude, showsControls: false)
-                            claudeMainContent
+                ForEach(providers, id: \.self) { provider in
+                    VStack(spacing: contentSpacing) {
+                        ZStack(alignment: .bottom) {
+                            VStack(spacing: contentSpacing) {
+                                // Refresh and menu controls sit on the rightmost column
+                                headerView(provider: provider, showsControls: provider == providers.last)
+                                mainContent(for: provider)
+                            }
+                            .offset(y: isAnimationHintVisible(for: provider) ? -18 : 0)
                         }
-                        .offset(y: isAnimationHintVisible(for: .claude) ? -18 : 0)
-                    }
-                    .overlay(alignment: .bottom) {
-                        animationHintOverlay(for: .claude)
-                    }
-                }
-                .frame(width: 290, alignment: .top)
-
-                VStack(spacing: contentSpacing) {
-                    ZStack(alignment: .bottom) {
-                        VStack(spacing: contentSpacing) {
-                            headerView(provider: .codex, showsControls: true)
-                            codexOnlyMainContent(codex: codex)
+                        .overlay(alignment: .bottom) {
+                            animationHintOverlay(for: provider)
                         }
-                        .offset(y: isAnimationHintVisible(for: .codex) ? -18 : 0)
                     }
-                    .overlay(alignment: .bottom) {
-                        animationHintOverlay(for: .codex)
-                    }
+                    .frame(width: Self.columnWidth, alignment: .top)
                 }
-                .frame(width: 290, alignment: .top)
             }
-            .overlay(alignment: .center) {
-                ProviderDivider(height: multiProviderDividerHeight)
-                    .allowsHitTesting(false)
+            .overlay(alignment: .leading) {
+                ZStack(alignment: .leading) {
+                    ForEach(1..<max(providers.count, 1), id: \.self) { index in
+                        ProviderDivider(height: multiProviderDividerHeight)
+                            .offset(x: Self.columnWidth * CGFloat(index))
+                    }
+                }
+                .allowsHitTesting(false)
             }
 
             updateNotificationView
@@ -864,16 +960,13 @@ struct UsageDetailView: View {
     var body: some View {
         Group {
             if isMultiProviderActive {
-                multiProviderBody(codex: codexUsageData)
-            } else if isCodexOnlyActive {
-                codexOnlyBody(codex: codexUsageData)
+                multiProviderBody
             } else {
-                singleProviderBody
+                singleColumnBody(visibleProviders.first ?? .claude)
             }
         }
         .frame(width: contentWidth, height: contentHeight)
-        .animation(.easeInOut(duration: 0.25), value: isMultiProviderActive)
-        .animation(.easeInOut(duration: 0.25), value: isCodexOnlyActive)
+        .animation(.easeInOut(duration: 0.25), value: visibleProviders)
         .animation(.easeInOut(duration: 0.25), value: showAnimationTypeHint)
         .id(localization.updateTrigger)  // 语言变化时重新创建视图
         .onAppear {
@@ -1017,6 +1110,9 @@ struct UsageDetailView_Previews: PreviewProvider {
             codexErrorRequiresAuthAction: $codexErrorRequiresAuth,
             codexNeedsRelogin: $codexNeedsRelogin,
             codexResetAnnouncement: $codexResetAnnouncement,
+            geminiUsageData: .constant(nil),
+            geminiErrorMessage: .constant(nil),
+            geminiErrorRequiresAuthAction: .constant(false),
             refreshState: refreshState,
             hasAvailableUpdate: $hasUpdate,
             shouldShowUpdateBadge: $shouldShowBadge
