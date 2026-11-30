@@ -1,12 +1,12 @@
 # UsageBar — Project Overview
 
-A macOS menu bar app that monitors Claude / Codex / Gemini subscription usage. Swift + SwiftUI + AppKit, targeting macOS 13+.
+A macOS menu bar app that monitors Claude / Codex / Gemini subscription usage. Swift + SwiftUI + AppKit, targeting macOS 26+.
 UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independently; do not sync with or reference upstream.
 
 ## Build & Test
 
 - Unit tests: `swift test` (SwiftPM only tests pure functions, runs in seconds; `Package.swift` uses a sources allowlist — newly extracted pure-function files must be added manually before they're testable)
-- Full build: `xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Debug` (`.xcodeproj` is the authoritative build, ad-hoc signed; SwiftPM exists only for testing)
+- Full build: `xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Debug` (`.xcodeproj` is the authoritative build; SwiftPM exists only for testing)
 - Install: `scripts/install.sh` (Release build → /Applications, restarts the app)
 
 ## Architecture Map
@@ -19,7 +19,9 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
   split out into `AccountStore`/`SmartRefreshPolicy`/`LaunchAtLoginManager`/`AppearanceManager`
 - `Helpers/DataRefreshManager.swift`: scheduled refresh, sleep/wake pausing, Codex's three-tier token refresh chain,
   reset verification. The popover (`UsageDetailView`) observes it directly
-- Strings: `L.xxx` accessors (`Helpers/LocalizationHelper.swift`) → `Resources/en.lproj/Localizable.strings`. English only
+- `Views/Settings/`: System Settings-style window (sidebar of panes: General + one per provider). Grouped `Form`s,
+  thumbnail pickers that render the real menu bar icon via `MenuBarIconRenderer.overrides`
+- Strings: settings views use SwiftUI string literals; older code uses `L.xxx` accessors (`Helpers/LocalizationHelper.swift`) → `Resources/en.lproj/Localizable.strings`. English only
 - `Tests/`: SwiftPM test target, only covers pure-function files listed in `Package.swift`'s sources
 
 ## Key Conventions
@@ -31,6 +33,9 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
 - Outdated docs go into `docs/archive/`, not left in the `docs/` root
 
 ## Known Pitfalls
+
+- Signing must stay on the stable "Apple Development" identity (team 5N46YECWA3). Ad-hoc signing makes the
+  designated requirement a per-build cdhash, so every reinstall re-prompts for each keychain item
 
 - SwiftUI Canvas's clockwise semantics are the opposite of NSBezierPath's (y-axis points down) — see `docs/SWIFTUI_CANVAS_PATH_DRAWING_GUIDE.md`
 - DEBUG builds store credentials in UserDefaults (key prefix `DEBUG_`), separate from Release's Keychain

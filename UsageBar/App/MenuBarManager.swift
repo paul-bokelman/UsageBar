@@ -132,10 +132,10 @@ final class MenuBarManager {
             GeminiAPIService.shared.openAntigravity()
         case .settings:
             closePopover()
-            openSettingsWindow(tab: .display)
+            openSettingsWindow()
         case .accounts:
             closePopover()
-            openSettingsWindow(tab: .accounts)
+            openSettingsWindow(pane: .claude)
         case .claudeStatus:
             closePopover()
             openClaudeStatus()
@@ -208,14 +208,6 @@ final class MenuBarManager {
             }
             .store(in: &cancellables)
         
-        NotificationCenter.default.publisher(for: .openSettings)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                let index = notification.userInfo?["tab"] as? Int ?? 0
-                self?.openSettingsWindow(tab: SettingsTab(index: index))
-            }
-            .store(in: &cancellables)
-
         // 监听账户变更通知
         NotificationCenter.default.publisher(for: .accountChanged)
             .receive(on: DispatchQueue.main)
@@ -278,11 +270,11 @@ final class MenuBarManager {
     // MARK: - Settings Window
     
     @objc func openSettings() {
-        openSettingsWindow(tab: .display)
+        openSettingsWindow()
     }
 
     @objc func openAccounts() {
-        openSettingsWindow(tab: .accounts)
+        openSettingsWindow(pane: .claude)
     }
 
     /// 切换账户
@@ -303,40 +295,39 @@ final class MenuBarManager {
     }
 
     /// 设置窗口的内容尺寸，与 SettingsView 的 .frame 保持一致
-    private static let settingsWindowSize = NSSize(width: 500, height: 550)
+    /// Opens Settings on `pane`, or on the pane viewed last when nil.
+    /// An accessory app has no Dock icon or app menu, so it turns regular while the window is open.
+    func openSettingsWindow(pane: SettingsPane? = nil) {
+        if let pane {
+            UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.storageKey)
+        }
 
-    /// 打开设置窗口
-    /// - Parameter tab: 要显示的标签页
-    func openSettingsWindow(tab: SettingsTab) {
         if settingsWindow == nil {
-            // 切换为 regular 模式，使应用显示在 Dock 中
             NSApp.setActivationPolicy(.regular)
-            
-            let settingsView = SettingsView(initialTab: tab)
-            let hostingController = NSHostingController(rootView: settingsView)
-            
-            settingsWindow = NSWindow(
-                contentViewController: hostingController
-            )
-            settingsWindow?.title = L.Window.settingsTitle
-            settingsWindow?.styleMask = [.titled, .closable, .miniaturizable]
 
-            // 尺寸在这里定死，和 SettingsView 的 .frame 一致。
-            // 不这么做的话，窗口大小要等 SwiftUI 第一次布局完成才确定，
-            // 而 center() 是按当前宽高算位置的：先按错误尺寸居中、再被改大，
-            // 改大时 AppKit 固定左上角不动，窗口就会从中心偏出去。
-            //
-            // 这里也刻意不再用 setFrameAutosaveName：它会记住并恢复上次的位置，
-            // 和下面每次都居中的行为互相打架，谁生效取决于时序
-            settingsWindow?.setContentSize(Self.settingsWindowSize)
+            let hostingController = NSHostingController(rootView: SettingsView(data: dataManager, button: ui.statusItem.button))
+            hostingController.sceneBridgingOptions = [.title, .toolbars]
+            hostingController.sizingOptions = []
+
+            let window = NSWindow(contentViewController: hostingController)
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.toolbarStyle = .unified
+            window.titlebarSeparatorStyle = .automatic
+            window.collectionBehavior.insert(.moveToActiveSpace)
+            window.isReleasedWhenClosed = false
+            // Fixed width like System Settings; height can grow for long panes
+            window.setContentSize(SettingsWindow.size)
+            window.contentMinSize = NSSize(width: SettingsWindow.size.width, height: SettingsWindow.minHeight)
+            window.contentMaxSize = NSSize(width: SettingsWindow.size.width, height: .greatestFiniteMagnitude)
+            window.center()
+            settingsWindow = window
 
             let closeObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification,
-                object: settingsWindow,
+                object: window,
                 queue: .main
             ) { [weak self] _ in
                 guard let self else { return }
-                // Back to accessory mode (no Dock icon) once Settings closes
                 NSApp.setActivationPolicy(.accessory)
                 self.settingsWindow = nil
                 self.settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
@@ -352,7 +343,7 @@ final class MenuBarManager {
             // Close the popover when Settings becomes key
             let keyObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.didBecomeKeyNotification,
-                object: settingsWindow,
+                object: window,
                 queue: .main
             ) { [weak self] _ in
                 if self?.ui.popover.isShown == true {
@@ -362,28 +353,14 @@ final class MenuBarManager {
             settingsWindowObservers = [closeObserver, keyObserver]
         }
 
-        // 先激活应用，再居中和显示窗口。
-        // 这里刻意同步做完，不再延时：延时期间窗口尺寸、所在屏幕都可能变，
-        // 位置就成了碰运气的事（曾出现过窗口贴在菜单栏下方的情况）
-        NSApp.activate(ignoringOtherApps: true)
-
-        if let window = settingsWindow {
-            window.center()
-            window.makeKeyAndOrderFront(nil)
-
-            // 窗口成为 key 之后 SwiftUI 才会指派第一响应者，所以排一次异步把它清掉，
-            // 否则账号页的别名输入框会被自动聚焦，一进来就带着光标和焦点环。
-            // 用户点进去照样能编辑，只是不再抢初始焦点
-            DispatchQueue.main.async {
-                window.makeFirstResponder(nil)
-            }
-        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
 
         if ui.popover.isShown {
             closePopover()
         }
     }
-    
+
     // MARK: - Icon Management
 
     /// 更新菜单栏图标

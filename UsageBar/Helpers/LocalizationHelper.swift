@@ -24,26 +24,7 @@ enum L {
 
     // MARK: - Account Management
     enum Account {
-        static var listTitle: String { localized("account.list_title") }
-        static var noAccounts: String { localized("account.no_accounts") }
-        static var addAccount: String { localized("account.add_account") }
-        static var currentAccount: String { localized("account.current_account") }
-        static var alias: String { localized("account.alias") }
-        static var clearAlias: String { localized("account.clear_alias") }
-        static var organizationId: String { localized("account.organization_id") }
-        static var copyOrgId: String { localized("account.copy_org_id") }
-        static var deleteAccount: String { localized("account.delete_account") }
-        static var deleteConfirmTitle: String { localized("account.delete_confirm_title") }
-        static var deleteConfirmMessage: String { localized("account.delete_confirm_message") }
-        static var delete: String { localized("account.delete") }
         static var cancel: String { localized("account.cancel") }
-        static var claudeAccounts: String { localized("account.claude_accounts") }
-        static var codexAccounts: String { localized("account.codex_accounts") }
-        static var codexCurrentAccount: String { localized("account.codex_current_account") }
-        static var geminiAccounts: String { localized("account.gemini_accounts") }
-        static var addGeminiAccount: String { localized("account.add_gemini_account") }
-        static var geminiCurrentAccount: String { localized("account.gemini_current_account") }
-        static var geminiSessionNote: String { localized("account.gemini_session_note") }
         static var geminiConnectFailedTitle: String { localized("account.gemini_connect_failed_title") }
     }
     
@@ -66,37 +47,9 @@ enum L {
         static var geminiUnavailable: String { localized("gemini.error.unavailable") }
     }
     
-    // MARK: - Settings Tabs
-    enum SettingsTab {
-        static var display: String { localized("settings.tab.display") }
-        static var data: String { localized("settings.tab.data") }
-        static var general: String { localized("settings.tab.general") }
-        static var accounts: String { localized("settings.tab.accounts") }
-    }
     
-    // MARK: - Settings General
-    enum SettingsGeneral {
-        static var launchSection: String { localized("settings.general.launch_section") }
-        static var launchAtLogin: String { localized("settings.general.launch_at_login") }
-        static var launchHint: String { localized("settings.general.launch_hint") }
-        static var displaySection: String { localized("settings.general.display_section") }
-        static var menubarIcon: String { localized("settings.general.menubar_icon") }
-        static var menubarHint: String { localized("settings.general.menubar_hint") }
-        static var menubarTheme: String { localized("settings.general.menubar_theme") }
-        static var menubarIconSize: String { localized("settings.general.menubar_icon_size") }
-        static var displayContent: String { localized("settings.general.display_content") }
-        static var refreshSection: String { localized("settings.general.refresh_section") }
-        static var refreshInterval: String { localized("settings.general.refresh_interval") }
-        static var refreshHintSmart: String { localized("settings.general.refresh_hint_smart") }
-        static var refreshHintFixed: String { localized("settings.general.refresh_hint_fixed") }
-        static var resetButton: String { localized("settings.general.reset_button") }
-    }
 
     
-    // MARK: - Settings Authentication
-    enum SettingsAuth {
-        static var sessionKeyLabel: String { localized("settings.auth.session_key_label") }
-    }
     
     
     // MARK: - Welcome View
@@ -110,47 +63,11 @@ enum L {
         // 更新提示：菜单栏徽章 / 彩虹文字 / 弹窗横幅
     }
     
-    // MARK: - Icon Display Mode
-    enum Display {
-        static var percentageOnly: String { localized("display.percentage_only") }
-        static var iconOnly: String { localized("display.icon_only") }
-        static var both: String { localized("display.both") }
-        static var none: String { localized("display.none") }
-        static var showIcon: String { localized("display.show_icon") }
-        static var showPercentage: String { localized("display.show_percentage") }
-    }
     
-    // MARK: - Icon Style Mode
-    enum IconSize {
-        static var small: String { localized("menu_bar_icon_size.small") }
-        static var medium: String { localized("menu_bar_icon_size.medium") }
-        static var large: String { localized("menu_bar_icon_size.large") }
-    }
 
-    enum IconStyle {
-        static var colorTranslucent: String { localized("icon_style.color_translucent") }
-        static var colorWithBackground: String { localized("icon_style.color_with_background") }
-        static var monochrome: String { localized("icon_style.monochrome") }
-        static var colorTranslucentDesc: String { localized("icon_style.color_translucent_desc") }
-        static var colorWithBackgroundDesc: String { localized("icon_style.color_with_background_desc") }
-        static var monochromeDesc: String { localized("icon_style.monochrome_desc") }
-    }
-    
-    // MARK: - Refresh Interval
-    enum Refresh {
-        static var smartMode: String { localized("refresh.smart_mode") }
-        static var fixedMode: String { localized("refresh.fixed_mode") }
-        static var oneMinute: String { localized("refresh.1_minute") }
-        static var threeMinutes: String { localized("refresh.3_minutes") }
-        static var fiveMinutes: String { localized("refresh.5_minutes") }
-        static var tenMinutes: String { localized("refresh.10_minutes") }
-    }
     
     
-    // MARK: - Window Titles
-    enum Window {
-        static var settingsTitle: String { localized("window.settings_title") }
-    }
+    
 
     // MARK: - Detail Rows
     enum DetailRow {
@@ -250,30 +167,7 @@ enum L {
         static var antigravityThirdPartyWeekly: String { localized("antigravity_3p_weekly_limit") }
     }
 
-    // MARK: - Display Options (v2.0.0)
-    enum DisplayOptions {
-        static var title: String { localized("display_options") }
-        static var smartDisplay: String { localized("smart_display") }
-        static var smartDisplayDescription: String { localized("smart_display_description") }
-        static var customDisplay: String { localized("custom_display") }
-        static var customDisplayDescription: String { localized("custom_display_description") }
-        static var displayModeLabel: String { localized("display_mode_label") }
-        static var selectLimitTypes: String { localized("select_limit_types") }
-        static var circularIconConstraint: String { localized("circular_icon_constraint") }
-        static var coloredThemeUnavailable: String { localized("colored_theme_unavailable") }
-        static var menuBarOnlyToggle: String { localized("custom_display.menu_bar_only_toggle") }
-        static var menuBarOnlyDescription: String { localized("custom_display.menu_bar_only_description") }
-    }
 
-    // MARK: - Launch at Login
-    enum LaunchAtLogin {
-        static var statusEnabled: String { localized("launch.status.enabled") }
-        static var statusDisabled: String { localized("launch.status.disabled") }
-        static var statusRequiresApproval: String { localized("launch.status.requires_approval") }
-        static var errorTitle: String { localized("launch.error.title") }
-        static var errorEnable: String { localized("launch.error.enable") }
-        static var errorDisable: String { localized("launch.error.disable") }
-    }
 
     // MARK: - Extra Usage
     enum ExtraUsage {
@@ -305,31 +199,13 @@ enum L {
         }
     }
 
-    // MARK: - Time Format
-    enum TimeFormat {
-        static var system: String { localized("time_format.system") }
-        static var twelveHour: String { localized("time_format.twelve_hour") }
-        static var twentyFourHour: String { localized("time_format.twenty_four_hour") }
-    }
 
-    // MARK: - Appearance
-    enum Appearance {
-        static var system: String { localized("appearance.system") }
-        static var light: String { localized("appearance.light") }
-        static var dark: String { localized("appearance.dark") }
-    }
 
-    // MARK: - Settings General (Appearance)
-    enum SettingsGeneralAppearance {
-        static var section: String { localized("settings.general.appearance_section") }
-        static var hint: String { localized("settings.general.appearance_hint") }
-    }
 
     // MARK: - Web Login
     enum WebLogin {
         static var windowTitle: String { localized("weblogin.window_title") }
         static var codexWindowTitle: String { localized("weblogin.codex_window_title") }
-        static var browserLogin: String { localized("weblogin.browser_login") }
         static var loading: String { localized("weblogin.loading") }
         static var codexWaitingForLogin: String { localized("weblogin.codex_waiting_for_login") }
         static var validating: String { localized("weblogin.validating") }
@@ -363,28 +239,8 @@ enum L {
         static var codexOAuthManualInvalid: String { claudeOAuthManualInvalid }
     }
 
-    // MARK: - Settings General (Time Format)
-    enum SettingsGeneralTimeFormat {
-        static var section: String { localized("settings.general.time_format_section") }
-        static var hint: String { localized("settings.general.time_format_hint") }
-        static var preview: String { localized("settings.general.time_format_preview") }
-    }
 
-    // MARK: - Graph Type
-    enum GraphType {
-        static var ring: String { localized("graph_type.circular") }
-        static var pace: String { localized("graph_type.linear") }
-    }
 
-    // MARK: - Graph Style Settings
-    enum GraphStyle {
-        static var title: String { localized("graph_style.title") }
-        static var hint: String { localized("graph_style.hint") }
-        static var circularDescription: String { localized("graph_style.circular_description") }
-        static var linearDescription: String { localized("graph_style.linear_description") }
-        static var weekdaysOnly: String { localized("graph_style.weekdays_only") }
-        static var weekdaysOnlyDescription: String { localized("graph_style.weekdays_only_description") }
-    }
 
     // MARK: - Helper Methods
     

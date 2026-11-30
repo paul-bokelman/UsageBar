@@ -235,20 +235,16 @@ extension PaceGraphView {
             return
         }
 
-        let settings = UserSettings.shared
-        let placeholder = settings.shouldShowCustomPlaceholderInPopover
-            ? UsageData.LimitData(percentage: 0, resetsAt: nil)
-            : nil
 
         var points: [Point] = activeDisplayTypes.compactMap { type in
             switch type {
             case .fiveHour:
-                return (data.fiveHour ?? placeholder).map {
+                return data.fiveHour.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.fiveHourColorSwiftUI($0.percentage))
                 }
             case .sevenDay:
-                return (data.sevenDay ?? placeholder).map {
+                return data.sevenDay.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.sevenDayColorSwiftUI($0.percentage))
                 }
@@ -267,7 +263,7 @@ extension PaceGraphView {
             }
         }
 
-        if settings.displayMode == .smart {
+        if activeDisplayTypes.contains(.opusWeekly) || activeDisplayTypes.contains(.sonnetWeekly) {
             for (offset, model) in data.weeklyModels.enumerated().dropFirst(2) {
                 let type: LimitType = offset % 2 == 0 ? .opusWeekly : .sonnetWeekly
                 points.append(Point(
@@ -298,19 +294,15 @@ extension PaceGraphView {
             return
         }
 
-        let placeholder = UserSettings.shared.shouldShowCustomPlaceholderInPopover
-            ? CodexUsageData.LimitData(percentage: 0, resetsAt: nil)
-            : nil
-
         self.points = activeDisplayTypes.compactMap { type in
             switch type {
             case .codexPrimary:
-                return (data.primary ?? placeholder).map {
+                return data.primary.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.codexPrimaryColorSwiftUI($0.percentage))
                 }
             case .codexSecondary:
-                return (data.secondary ?? placeholder).map {
+                return data.secondary.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.codexSecondaryColorSwiftUI($0.percentage))
                 }
@@ -336,29 +328,25 @@ extension PaceGraphView {
             return
         }
 
-        let placeholder = UserSettings.shared.shouldShowCustomPlaceholderInPopover
-            ? GeminiUsageData.LimitData(percentage: 0, resetsAt: nil)
-            : nil
-
         self.points = activeDisplayTypes.compactMap { type in
             switch type {
             case .geminiFiveHour:
-                return (data.fiveHour ?? placeholder).map {
+                return data.fiveHour.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.geminiFiveHourColorSwiftUI($0.percentage))
                 }
             case .geminiWeekly:
-                return (data.weekly ?? placeholder).map {
+                return data.weekly.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.geminiWeeklyColorSwiftUI($0.percentage))
                 }
             case .antigravityThirdPartyFiveHour:
-                return (data.thirdPartyFiveHour ?? placeholder).map {
+                return data.thirdPartyFiveHour.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage))
                 }
             case .antigravityThirdPartyWeekly:
-                return (data.thirdPartyWeekly ?? placeholder).map {
+                return data.thirdPartyWeekly.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
                           color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage))
                 }

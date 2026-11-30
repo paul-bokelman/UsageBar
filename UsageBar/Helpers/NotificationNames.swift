@@ -63,11 +63,6 @@ extension Notification.Name {
     /// MenuBarUI 据此判断用户是否点了主界面之外：是的话主界面一并关闭
     static let detailPopoverDismissed = Notification.Name("detailPopoverDismissed")
 
-    /// 打开设置窗口并导航到指定标签页通知
-    /// userInfo 包含 "tab" 键，值为标签页索引（Int）
-    /// - Example: NotificationCenter.default.post(name: .openSettingsWithTab, object: nil, userInfo: ["tab": 1])
-    static let openSettingsWithTab = Notification.Name("openSettingsWithTab")
-
     // MARK: - Error Related
 
     /// 开机启动设置错误通知
@@ -82,10 +77,6 @@ extension Notification.Name {
 extension Notification {
     /// UserInfo 键名枚举
     enum UserInfoKey {
-        /// 标签页索引键
-        /// 用于 openSettingsWithTab 通知，值类型为 Int
-        static let tab = "tab"
-
         /// 账户变更的 Provider 键
         /// 用于 accountChanged 通知，值类型为 ProviderType.rawValue
         static let provider = "provider"

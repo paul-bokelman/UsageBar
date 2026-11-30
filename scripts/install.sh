@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build UsageBar (Release, ad-hoc signed) and install it to /Applications, replacing the running copy.
+# Build UsageBar (Release, signed with the Apple Development identity) and install it to /Applications, replacing the running copy.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

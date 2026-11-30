@@ -20,7 +20,18 @@ class MenuBarIconRenderer {
     private let settings: UserSettings
     /// 菜单栏指标图标尺寸，由用户在「通用 → 显示设置」选择的档位决定。
     /// 圆环、矩形、菱形、六边形以及无数据占位都必须走这里，否则切换状态或形状时图标会跳变
-    private var metricIconSize: CGFloat { settings.menuBarIconSize.pointSize }
+    private var metricIconSize: CGFloat { menuBarIconSize.pointSize }
+
+    /// Settings previews render the icon as it would look with another option picked
+    struct Overrides {
+        var style: IconStyleMode?
+        var content: IconDisplayMode?
+        var size: MenuBarIconSize?
+    }
+    var overrides = Overrides()
+    private var iconStyleMode: IconStyleMode { overrides.style ?? settings.iconStyleMode }
+    private var iconDisplayMode: IconDisplayMode { overrides.content ?? settings.iconDisplayMode }
+    private var menuBarIconSize: MenuBarIconSize { overrides.size ?? settings.menuBarIconSize }
 
     /// 菜单栏品牌图标（Claude / Codex logo）尺寸。
     /// 按 16/18 的原始比例跟随指标图标缩放：实心 logo 的视觉重量比空心圆环大，
@@ -86,10 +97,10 @@ class MenuBarIconRenderer {
         let isMonochrome: Bool
         if let data = usageData {
             let canUseColor = settings.canUseColoredTheme(usageData: data)
-            let forceMonochrome = !canUseColor && settings.iconStyleMode != .monochrome
-            isMonochrome = settings.iconStyleMode == .monochrome || forceMonochrome
+            let forceMonochrome = !canUseColor && iconStyleMode != .monochrome
+            isMonochrome = iconStyleMode == .monochrome || forceMonochrome
         } else {
-            isMonochrome = settings.iconStyleMode == .monochrome
+            isMonochrome = iconStyleMode == .monochrome
         }
 
         if usageData != nil || codexUsageData != nil || geminiUsageData != nil {
@@ -113,7 +124,7 @@ class MenuBarIconRenderer {
         }
 
         // No data yet: an empty 0% ring (never flipped to "100 left", which would misread as available)
-        if settings.iconDisplayMode == .none {
+        if iconDisplayMode == .none {
             return createMenuBarDividerIcon(isMonochrome: isMonochrome)
         }
         let size = NSSize(width: metricIconSize, height: metricIconSize)
@@ -133,7 +144,7 @@ class MenuBarIconRenderer {
     ) -> NSImage {
         let isSingleProvider = groups.count == 1
 
-        switch settings.iconDisplayMode {
+        switch iconDisplayMode {
         case .none:
             return createMenuBarDividerIcon(isMonochrome: isMonochrome)
 
@@ -149,7 +160,7 @@ class MenuBarIconRenderer {
         case .percentageOnly, .both:
             var icons: [NSImage] = []
             for group in groups where !group.icons.isEmpty {
-                if settings.iconDisplayMode == .both {
+                if iconDisplayMode == .both {
                     if let brand = createProviderBrandIcon(group.provider, isMonochrome: isMonochrome, size: providerBrandIconSize) {
                         icons.append(brand)
                     }
@@ -167,7 +178,6 @@ class MenuBarIconRenderer {
 
     /// Gemini metric icons (5-hour solid ring, weekly dashed ring).
     private func buildGeminiIcons(gemini: GeminiUsageData, types: [LimitType], isMonochrome: Bool, button: NSStatusBarButton?) -> [NSImage] {
-        let showPlaceholder = settings.displayMode == .custom
         return types.compactMap { type -> NSImage? in
             let real: Double?
             switch type {
@@ -177,13 +187,13 @@ class MenuBarIconRenderer {
             case .antigravityThirdPartyWeekly: real = gemini.thirdPartyWeekly?.percentage
             default: return nil
             }
-            guard let percentage = real ?? (showPlaceholder ? 0 : nil) else { return nil }
-            return createGeminiIcon(type: type, percentage: percentage, isPlaceholder: real == nil, isMonochrome: isMonochrome, button: button)
+            guard let percentage = real else { return nil }
+            return createGeminiIcon(type: type, percentage: percentage, isMonochrome: isMonochrome, button: button)
         }
     }
 
     func createGeminiIcon(type: LimitType, percentage: Double, isPlaceholder: Bool = false, isMonochrome: Bool, button: NSStatusBarButton?) -> NSImage? {
-        let removeBackground = settings.iconStyleMode == .colorTranslucent
+        let removeBackground = iconStyleMode == .colorTranslucent
         let size = NSSize(width: metricIconSize, height: metricIconSize)
         let state = displayState(usedPercentage: percentage, isPlaceholder: isPlaceholder)
         switch type {
@@ -213,20 +223,18 @@ class MenuBarIconRenderer {
 
     /// 构建 Codex 指标图标列表
     private func buildCodexIcons(codex: CodexUsageData, types: [LimitType], isMonochrome: Bool, button: NSStatusBarButton?) -> [NSImage] {
-        let showPlaceholder = settings.displayMode == .custom
         return types.compactMap { type -> NSImage? in
             switch type {
             case .codexPrimary:
-                let percentage = codex.primary?.percentage ?? (showPlaceholder ? 0 : nil)
+                let percentage = codex.primary?.percentage
                 return percentage.flatMap { createCodexIcon(type: type, percentage: $0, isMonochrome: isMonochrome, button: button) }
             case .codexSecondary:
-                let percentage = codex.secondary?.percentage ?? (showPlaceholder ? 0 : nil)
+                let percentage = codex.secondary?.percentage
                 return percentage.flatMap { createCodexIcon(type: type, percentage: $0, isMonochrome: isMonochrome, button: button) }
             case .codexExtraUsage:
                 // 额外用量不走 createCodexIcon：它没有百分比可画，只有余额点数
                 guard let extra = codex.extraUsage, extra.enabled, let text = Self.codexExtraUsageBadgeText(extra) else {
-                    guard showPlaceholder else { return nil }
-                    return createCodexExtraUsageIcon(text: "-", isExhausted: false, isMonochrome: isMonochrome, button: button)
+                    return nil
                 }
                 return createCodexExtraUsageIcon(text: text, isExhausted: extra.isExhausted, isMonochrome: isMonochrome, button: button)
             default:
@@ -484,17 +492,13 @@ class MenuBarIconRenderer {
         // 根据主题模式决定是否移除背景
         // colorTranslucent: 移除背景（通透）
         // colorWithBackground: 保留背景（半透明白色）
-        let removeBackground = settings.iconStyleMode == .colorTranslucent
-
-        // 在自定义模式下，即使数据为 nil 也显示占位图标（0%）
-        // 在智能模式下，数据为 nil 时返回 nil
-        let showPlaceholder = settings.displayMode == .custom
+        let removeBackground = iconStyleMode == .colorTranslucent
 
         switch type {
         case .fiveHour:
             let realPercentage = data.fiveHour?.percentage
-            guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
-            let state = displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil)
+            guard let percentage = realPercentage else { return nil }
+            let state = displayState(usedPercentage: percentage)
             if isMonochrome {
                 return createCircleTemplateImage(state: state, size: NSSize(width: metricIconSize, height: metricIconSize), button: button, removeBackground: true)
             } else {
@@ -503,8 +507,8 @@ class MenuBarIconRenderer {
 
         case .sevenDay:
             let realPercentage = data.sevenDay?.percentage
-            guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
-            let state = displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil)
+            guard let percentage = realPercentage else { return nil }
+            let state = displayState(usedPercentage: percentage)
             if isMonochrome {
                 return createCircleTemplateImage(state: state, size: NSSize(width: metricIconSize, height: metricIconSize), useSevenDayStyle: true, button: button, removeBackground: true)
             } else {
@@ -513,13 +517,13 @@ class MenuBarIconRenderer {
 
         case .opusWeekly:
             let realPercentage = data.opus?.percentage
-            guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
-            return ShapeIconRenderer.createVerticalRectangleIcon(state: displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
+            guard let percentage = realPercentage else { return nil }
+            return ShapeIconRenderer.createVerticalRectangleIcon(state: displayState(usedPercentage: percentage), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
 
         case .sonnetWeekly:
             let realPercentage = data.sonnet?.percentage
-            guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
-            return ShapeIconRenderer.createHorizontalRectangleIcon(state: displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
+            guard let percentage = realPercentage else { return nil }
+            return ShapeIconRenderer.createHorizontalRectangleIcon(state: displayState(usedPercentage: percentage), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
 
         case .extraUsage:
             let realPercentage: Double?
@@ -528,8 +532,8 @@ class MenuBarIconRenderer {
             } else {
                 realPercentage = nil
             }
-            guard let percentage = realPercentage ?? (showPlaceholder ? 0 : nil) else { return nil }
-            return ShapeIconRenderer.createHexagonIcon(state: displayState(usedPercentage: percentage, isPlaceholder: realPercentage == nil), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
+            guard let percentage = realPercentage else { return nil }
+            return ShapeIconRenderer.createHexagonIcon(state: displayState(usedPercentage: percentage), canvasSize: metricIconSize, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
 
         case .codexPrimary, .codexSecondary, .codexExtraUsage, .geminiFiveHour, .geminiWeekly, .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
             // Codex and Gemini render from their own data (buildCodexIcons / buildGeminiIcons)
@@ -544,7 +548,7 @@ class MenuBarIconRenderer {
         isMonochrome: Bool,
         button: NSStatusBarButton?
     ) -> NSImage? {
-        let removeBackground = settings.iconStyleMode == .colorTranslucent
+        let removeBackground = iconStyleMode == .colorTranslucent
 
         switch type {
         case .codexPrimary:
@@ -582,7 +586,7 @@ class MenuBarIconRenderer {
             isMonochrome: isMonochrome,
             color: UsageColorScheme.codexExtraUsageBadgeColorAdaptive(isExhausted: isExhausted, for: button),
             button: button,
-            removeBackground: settings.iconStyleMode == .colorTranslucent
+            removeBackground: iconStyleMode == .colorTranslucent
         )
     }
 

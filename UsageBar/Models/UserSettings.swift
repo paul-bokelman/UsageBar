@@ -24,18 +24,6 @@ enum IconDisplayMode: String, CaseIterable, Codable {
     /// 不显示图标（双 Provider 时显示尖头分隔线）
     case none = "no_display"
 
-    var localizedName: String {
-        switch self {
-        case .percentageOnly:
-            return L.Display.percentageOnly
-        case .iconOnly:
-            return L.Display.iconOnly
-        case .both:
-            return L.Display.both
-        case .none:
-            return L.Display.none
-        }
-    }
 }
 
 /// 菜单栏图标尺寸档位。
@@ -58,13 +46,6 @@ enum MenuBarIconSize: String, CaseIterable, Codable {
         }
     }
 
-    var localizedName: String {
-        switch self {
-        case .small: return L.IconSize.small
-        case .medium: return L.IconSize.medium
-        case .large: return L.IconSize.large
-        }
-    }
 }
 
 /// 菜单栏图标样式模式
@@ -75,28 +56,7 @@ enum IconStyleMode: String, CaseIterable, Codable {
     case colorWithBackground = "color_with_background"
     /// 单色（Template模式，跟随系统主题）
     case monochrome = "monochrome"
-    
-    var localizedName: String {
-        switch self {
-        case .colorTranslucent:
-            return L.IconStyle.colorTranslucent
-        case .colorWithBackground:
-            return L.IconStyle.colorWithBackground
-        case .monochrome:
-            return L.IconStyle.monochrome
-        }
-    }
-    
-    var description: String {
-        switch self {
-        case .colorTranslucent:
-            return L.IconStyle.colorTranslucentDesc
-        case .colorWithBackground:
-            return L.IconStyle.colorWithBackgroundDesc
-        case .monochrome:
-            return L.IconStyle.monochromeDesc
-        }
-    }
+
 }
 
 // MARK: - Refresh Modes
@@ -108,14 +68,6 @@ enum RefreshMode: String, CaseIterable, Codable {
     /// 固定频率（用户手动设置）
     case fixed = "fixed"
     
-    var localizedName: String {
-        switch self {
-        case .smart:
-            return L.Refresh.smartMode
-        case .fixed:
-            return L.Refresh.fixedMode
-        }
-    }
 }
 
 /// 数据刷新频率
@@ -129,18 +81,6 @@ enum RefreshInterval: Int, CaseIterable, Codable {
     /// 10分钟刷新一次
     case tenMinutes = 600
     
-    var localizedName: String {
-        switch self {
-        case .oneMinute:
-            return L.Refresh.oneMinute
-        case .threeMinutes:
-            return L.Refresh.threeMinutes
-        case .fiveMinutes:
-            return L.Refresh.fiveMinutes
-        case .tenMinutes:
-            return L.Refresh.tenMinutes
-        }
-    }
 }
 
 // MARK: - Limit Types
@@ -239,77 +179,6 @@ enum LimitType: String, CaseIterable, Codable {
 
 // MARK: - Display Mode
 
-/// 显示模式（智能显示 vs 自定义显示）
-enum DisplayMode: String, CaseIterable, Codable {
-    /// 智能显示 - 自动显示有数据的限制类型
-    case smart = "smart"
-    /// 自定义显示 - 用户手动选择要显示的限制类型
-    case custom = "custom"
-
-    var localizedName: String {
-        switch self {
-        case .smart:
-            return L.DisplayOptions.smartDisplay
-        case .custom:
-            return L.DisplayOptions.customDisplay
-        }
-    }
-}
-
-/// 时间格式偏好
-enum TimeFormatPreference: String, CaseIterable, Codable {
-    /// 跟随系统
-    case system = "system"
-    /// 12 小时制
-    case twelveHour = "twelve_hour"
-    /// 24 小时制
-    case twentyFourHour = "twenty_four_hour"
-
-    var localizedName: String {
-        switch self {
-        case .system:
-            return L.TimeFormat.system
-        case .twelveHour:
-            return L.TimeFormat.twelveHour
-        case .twentyFourHour:
-            return L.TimeFormat.twentyFourHour
-        }
-    }
-}
-
-/// 应用外观模式
-enum AppAppearance: String, CaseIterable, Codable {
-    /// 跟随系统
-    case system = "system"
-    /// 浅色
-    case light = "light"
-    /// 深色
-    case dark = "dark"
-
-    var localizedName: String {
-        switch self {
-        case .system:
-            return L.Appearance.system
-        case .light:
-            return L.Appearance.light
-        case .dark:
-            return L.Appearance.dark
-        }
-    }
-
-    /// 对应的 SwiftUI ColorScheme（system 返回 nil，表示跟随系统）
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system:
-            return nil
-        case .light:
-            return .light
-        case .dark:
-            return .dark
-        }
-    }
-}
-
 /// 图表显示类型（圆环 vs 节奏）
 ///
 /// rawValue 沿用旧名 `"circular"` / `"linear"`：它存在 UserDefaults 里，
@@ -322,14 +191,6 @@ enum GraphDisplayType: String, CaseIterable, Codable {
     /// 容易被当成趋势图
     case pace = "linear"
 
-    var localizedName: String {
-        switch self {
-        case .ring:
-            return L.GraphType.ring
-        case .pace:
-            return L.GraphType.pace
-        }
-    }
 }
 
 // MARK: - User Settings
@@ -343,9 +204,6 @@ class UserSettings: ObservableObject {
 
     /// 单例实例
     static let shared = UserSettings()
-
-    /// customDisplayTypes 的默认值，init() 与 resetToDefaults() 共用，避免两处定义漂移不一致
-    static let defaultCustomDisplayTypes: Set<LimitType> = [.fiveHour, .sevenDay]
 
     // MARK: - Properties
 
@@ -447,31 +305,6 @@ class UserSettings: ObservableObject {
         }
     }
     
-    /// 外观模式的持久化、应用到 NSApp、系统主题监听都在 AppearanceManager 里，这里只做门面转发。
-    /// 计算属性也能形成 ReferenceWritableKeyPath，$settings.appearance 双向绑定不受影响。
-    let appearanceManager = AppearanceManager()
-
-    var appearance: AppAppearance {
-        get { appearanceManager.appearance }
-        set { appearanceManager.appearance = newValue }
-    }
-
-    /// 时间格式偏好
-    @Published var timeFormatPreference: TimeFormatPreference {
-        didSet {
-            defaults.set(timeFormatPreference.rawValue, forKey: "timeFormatPreference")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 显示模式（智能显示/自定义显示）
-    @Published var displayMode: DisplayMode {
-        didSet {
-            defaults.set(displayMode.rawValue, forKey: "displayMode")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
     /// 进度显示口径：false = 已用量填充，true = 余量填充
     /// 由 Popover 点击切换（UsageDetailView.toggleRemainingMode），菜单栏图标跟着一起翻转，
     /// 两处口径必须一致，否则同一时刻菜单栏说 90 而主界面说 10。
@@ -490,13 +323,27 @@ class UserSettings: ObservableObject {
         }
     }
 
-    /// 自定义显示的限制类型集合（仅在自定义模式下使用）
-    @Published var customDisplayTypes: Set<LimitType> {
+    /// Limits the user switched off. Everything with data shows unless it is in here, so new
+    /// providers and new limit types appear without any setup.
+    @Published var hiddenLimitTypes: Set<LimitType> {
         didSet {
-            let rawValues = customDisplayTypes.map { $0.rawValue }
-            defaults.set(rawValues, forKey: "customDisplayTypes")
+            defaults.set(hiddenLimitTypes.map(\.rawValue), forKey: "hiddenLimitTypes")
             NotificationCenter.default.post(name: .settingsChanged, object: nil)
         }
+    }
+
+    /// Whether the popover lists every limit (true) or only the ones shown in the menu bar (false)
+    @Published var popoverShowsAllLimits: Bool {
+        didSet {
+            defaults.set(popoverShowsAllLimits, forKey: "popoverShowsAllLimits")
+            NotificationCenter.default.post(name: .settingsChanged, object: nil)
+        }
+    }
+
+    func isLimitShown(_ type: LimitType) -> Bool { !hiddenLimitTypes.contains(type) }
+
+    func setLimit(_ type: LimitType, shown: Bool) {
+        if shown { hiddenLimitTypes.remove(type) } else { hiddenLimitTypes.insert(type) }
     }
 
     /// 图表显示类型（圆形/线性）
@@ -515,21 +362,6 @@ class UserSettings: ObservableObject {
             NotificationCenter.default.post(name: .settingsChanged, object: nil)
         }
     }
-
-    /// 自定义显示是否仅应用于菜单栏（开启时 Popover 走智能显示）
-    @Published var customDisplayMenuBarOnly: Bool {
-        didSet {
-            defaults.set(customDisplayMenuBarOnly, forKey: "customDisplayMenuBarOnly")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// Popover 端是否应该显示自定义模式的占位符（0% 空壳）
-    /// 仅当显示模式为 custom 且未开启"仅应用于菜单栏"时为 true
-    var shouldShowCustomPlaceholderInPopover: Bool {
-        displayMode == .custom && !customDisplayMenuBarOnly
-    }
-
 
     /// 开机启动的注册/注销/状态同步都在 LaunchAtLoginManager 里，这里只做门面转发。
     /// isEnabled 直接派生自 SMAppService.mainApp.status（唯一事实来源），
@@ -606,32 +438,27 @@ class UserSettings: ObservableObject {
         let savedRefreshInterval = defaults.integer(forKey: "refreshInterval")
         self.refreshInterval = savedRefreshInterval > 0 ? savedRefreshInterval : 180 // 默认3分钟
         
-        // 外观模式的加载已搬进 AppearanceManager.init()
-
-        // 加载时间格式偏好，默认跟随系统
-        if let timeFormatString = defaults.string(forKey: "timeFormatPreference"),
-           let timeFormat = TimeFormatPreference(rawValue: timeFormatString) {
-            self.timeFormatPreference = timeFormat
-        } else {
-            self.timeFormatPreference = .system
-        }
-
-        // 加载显示模式，默认为智能模式
-        if let modeString = defaults.string(forKey: "displayMode"),
-           let mode = DisplayMode(rawValue: modeString) {
-            self.displayMode = mode
-        } else {
-            self.displayMode = .smart
-        }
-
         // 进度显示口径，默认展示已用量（缺键时 bool(forKey:) 返回 false，正是所需默认值）
         self.showRemainingMode = defaults.bool(forKey: "showRemainingMode")
 
-        // 加载自定义显示类型，默认为 5 小时和 7 天限制
-        if let rawValues = defaults.array(forKey: "customDisplayTypes") as? [String] {
-            self.customDisplayTypes = Set(rawValues.compactMap { LimitType(rawValue: $0) })
+        // Visibility. Migrates the old smart/custom display mode: custom kept only the checked
+        // limits, so everything else becomes hidden; "custom applies to menu bar only" meant the
+        // popover listed everything.
+        if let rawValues = defaults.array(forKey: "hiddenLimitTypes") as? [String] {
+            self.hiddenLimitTypes = Set(rawValues.compactMap { LimitType(rawValue: $0) })
+            self.popoverShowsAllLimits = defaults.bool(forKey: "popoverShowsAllLimits")
         } else {
-            self.customDisplayTypes = Self.defaultCustomDisplayTypes
+            let wasCustom = defaults.string(forKey: "displayMode") == "custom"
+            let checked = Set((defaults.array(forKey: "customDisplayTypes") as? [String] ?? []).compactMap { LimitType(rawValue: $0) })
+            let hidden = wasCustom ? Set(LimitType.allCases).subtracting(checked) : []
+            let showsAll = wasCustom && defaults.bool(forKey: "customDisplayMenuBarOnly")
+            self.hiddenLimitTypes = hidden
+            self.popoverShowsAllLimits = showsAll
+            defaults.set(hidden.map(\.rawValue), forKey: "hiddenLimitTypes")
+            defaults.set(showsAll, forKey: "popoverShowsAllLimits")
+            for key in ["displayMode", "customDisplayTypes", "customDisplayMenuBarOnly", "appearance", "timeFormatPreference"] {
+                defaults.removeObject(forKey: key)
+            }
         }
 
         // 加载图表显示类型，默认为圆形
@@ -645,17 +472,13 @@ class UserSettings: ObservableObject {
         // 线性图仅工作日，默认关闭（按自然时间计算）
         self.paceGraphWeekdaysOnly = defaults.bool(forKey: "linearGraphWeekdaysOnly")
 
-        // 加载"自定义显示仅应用于菜单栏"开关，默认关闭（保持向后兼容）
-        self.customDisplayMenuBarOnly = defaults.bool(forKey: "customDisplayMenuBarOnly")
-
-
         // 开机启动状态的加载已搬进 LaunchAtLoginManager.init()
 
         // 账户加载/迁移、开机启动注册状态、外观应用与系统主题监听都已分别搬进
-        // AccountStore / LaunchAtLoginManager / AppearanceManager 各自的 init()；
+        // AccountStore / LaunchAtLoginManager 各自的 init()；
         // 这里只需转发它们的 objectWillChange，让 @ObservedObject var settings =
         // UserSettings.shared 的 SwiftUI 视图在这些子对象变化时也能收到刷新。
-        for publisher in [accountStore.objectWillChange, launchAtLoginManager.objectWillChange, appearanceManager.objectWillChange] {
+        for publisher in [accountStore.objectWillChange, launchAtLoginManager.objectWillChange] {
             publisher
                 .sink { [weak self] _ in self?.objectWillChange.send() }
                 .store(in: &cancellables)
@@ -694,17 +517,14 @@ class UserSettings: ObservableObject {
     /// 重置为默认设置
     /// 只重置非敏感设置，不影响认证信息
     func resetToDefaults() {
-        appearance = .system
         iconDisplayMode = .percentageOnly
         iconStyleMode = .colorTranslucent
         menuBarIconSize = .medium
         refreshMode = .smart
         refreshInterval = 180  // 固定模式默认3分钟
-        timeFormatPreference = .system
-        displayMode = .smart
         showRemainingMode = false
-        customDisplayTypes = Self.defaultCustomDisplayTypes
-        customDisplayMenuBarOnly = false
+        hiddenLimitTypes = []
+        popoverShowsAllLimits = false
         graphDisplayType = .ring
         paceGraphWeekdaysOnly = false
 
@@ -713,7 +533,6 @@ class UserSettings: ObservableObject {
         unchangedCount = 0
         currentMonitoringMode = .active
     }
-    
 
     /// 更新智能监控模式
     /// 任一 Provider 用量变化会切回活跃模式；全部无变化才累计静默次数。
@@ -745,7 +564,6 @@ class UserSettings: ObservableObject {
         ]
         AppLog.event(.refresh, "Smart monitoring mode changed: \(modeNames[from] ?? "") -> \(modeNames[to] ?? "")")
     }
-
 
     // MARK: - Account Management (v2.1.0)
     // 实际存取/持久化都在 AccountStore（Models/AccountStore.swift），这里只是门面转发，
@@ -785,11 +603,7 @@ class UserSettings: ObservableObject {
 
     @discardableResult
     func addCodexAccount(_ account: Account) -> Account {
-        let (stored, wasFirstCodexAccount) = accountStore.addCodexAccount(account)
-        if wasFirstCodexAccount {
-            ensureDefaultCodexDisplayTypesForCustomMode()
-        }
-        return stored
+        accountStore.addCodexAccount(account).0
     }
 
     func removeCodexAccount(_ account: Account) {
@@ -822,11 +636,7 @@ class UserSettings: ObservableObject {
 
     @discardableResult
     func setGeminiAccount(_ account: Account) -> Account {
-        let (stored, wasFirst) = accountStore.setGeminiAccount(account)
-        if wasFirst {
-            ensureDefaultGeminiDisplayTypesForCustomMode()
-        }
-        return stored
+        accountStore.setGeminiAccount(account).0
     }
 
     func removeGeminiAccount(_ account: Account) {
@@ -835,20 +645,6 @@ class UserSettings: ObservableObject {
 
     func updateGeminiAccount(_ account: Account, alias: String?) {
         accountStore.updateGeminiAccount(account, alias: alias)
-    }
-
-    private func ensureDefaultGeminiDisplayTypesForCustomMode() {
-        guard displayMode == .custom else { return }
-        let geminiTypes: Set<LimitType> = [.geminiFiveHour, .geminiWeekly]
-        guard customDisplayTypes.isDisjoint(with: geminiTypes) else { return }
-        customDisplayTypes.formUnion(geminiTypes)
-    }
-
-    private func ensureDefaultCodexDisplayTypesForCustomMode() {
-        guard displayMode == .custom else { return }
-        let codexTypes: Set<LimitType> = [.codexPrimary, .codexSecondary, .codexExtraUsage]
-        guard customDisplayTypes.isDisjoint(with: codexTypes) else { return }
-        customDisplayTypes.formUnion([.codexPrimary, .codexSecondary])
     }
 
     // MARK: - Launch at Login Management
@@ -860,101 +656,45 @@ class UserSettings: ObservableObject {
         launchAtLoginManager.refreshStatus(force: false)
     }
 
-    // MARK: - Display Logic Helper Methods (v2.0)
+    // MARK: - Display Logic
 
-    /// 获取当前应该显示的限制类型列表
-    /// - Parameters:
-    ///   - usageData: Claude 用量数据
-    ///   - codexUsageData: Codex 用量数据（可选，有 Codex 账号时传入）
-    ///   - forMenuBar: 是否用于菜单栏渲染。当 customDisplayMenuBarOnly 开启时，
-    ///                 仅菜单栏走 custom 分支，Popover 自动 fallback 到 smart 分支
-    /// - Returns: 要显示的限制类型数组，按显示顺序排列
+    /// Limits to draw, in display order: every limit with data that the user hasn't hidden.
+    /// The popover ignores the hidden set when `popoverShowsAllLimits` is on.
     func getActiveDisplayTypes(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, forMenuBar: Bool = false) -> [LimitType] {
-        // 当"仅应用于菜单栏"开启且当前是为 Popover 渲染时，强制走智能分支
-        let effectiveMode: DisplayMode = {
-            if displayMode == .custom && customDisplayMenuBarOnly && !forMenuBar {
-                return .smart
-            }
-            return displayMode
-        }()
-        switch effectiveMode {
-        case .smart:
-            // 智能模式：显示所有有数据的类型
-            var types: [LimitType] = []
-
-            // Claude 类型：按规范顺序 fiveHour → sevenDay → extraUsage → opus → sonnet
-            if let data = usageData {
-                // 5小时和7天限制始终显示，因为所有账号均受这两项限制约束
-                types.append(.fiveHour)
-                types.append(.sevenDay)
-                if data.extraUsage?.enabled == true {
-                    types.append(.extraUsage)
-                }
-                if data.opus != nil {
-                    types.append(.opusWeekly)
-                }
-                if data.sonnet != nil {
-                    types.append(.sonnetWeekly)
-                }
-            }
-
-            // Codex 类型：仅在对应窗口确有数据时追加
-            // （Codex 曾临时取消5小时窗口，此时 API 只返回7天窗口，
-            //  不能像 Claude 的 fiveHour/sevenDay 那样假定 primary 必然存在）
-            if let codex = codexUsageData {
-                if codex.primary != nil {
-                    types.append(.codexPrimary)
-                }
-                if codex.secondary != nil {
-                    types.append(.codexSecondary)
-                }
-                if codex.extraUsage?.enabled == true {
-                    types.append(.codexExtraUsage)
-                }
-            }
-
-            // Gemini: append each window only when Google returned it
-            if let gemini = geminiUsageData {
-                if gemini.fiveHour != nil {
-                    types.append(.geminiFiveHour)
-                }
-                if gemini.weekly != nil {
-                    types.append(.geminiWeekly)
-                }
-                // Antigravity's Claude/GPT pool only once it has been used, so it doesn't crowd the column
-                if let used = gemini.thirdPartyFiveHour, used.percentage > 0 {
-                    types.append(.antigravityThirdPartyFiveHour)
-                }
-                if let used = gemini.thirdPartyWeekly, used.percentage > 0 {
-                    types.append(.antigravityThirdPartyWeekly)
-                }
-            }
-
-            return types
-
-        case .custom:
-            // 自定义模式：按用户选择排序，无论数据是否存在都显示
-            // Codex 类型仅在有 Codex 账号时纳入候选；Debug mock 模式例外
-            var orderedTypes: [LimitType] = [.fiveHour, .sevenDay, .extraUsage, .opusWeekly, .sonnetWeekly]
-            if !codexAccounts.isEmpty {
-                orderedTypes.append(contentsOf: [.codexPrimary, .codexSecondary, .codexExtraUsage])
-            }
-            if !geminiAccounts.isEmpty {
-                orderedTypes.append(contentsOf: [.geminiFiveHour, .geminiWeekly,
-                                                 .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly])
-            }
-            return orderedTypes.filter { customDisplayTypes.contains($0) }
-        }
+        let available = Self.availableLimitTypes(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData)
+        if !forMenuBar && popoverShowsAllLimits { return available }
+        return available.filter(isLimitShown)
     }
 
-    /// 判断当前配置是否可以使用彩色主题
-    /// - Returns: true 表示可以使用彩色主题
-    func canUseColoredTheme(usageData: UsageData?) -> Bool {
-        let activeTypes = getActiveDisplayTypes(usageData: usageData)
+    /// Every limit the providers currently report, in display order
+    static func availableLimitTypes(usageData: UsageData?, codexUsageData: CodexUsageData?, geminiUsageData: GeminiUsageData?) -> [LimitType] {
+        var types: [LimitType] = []
+        if let data = usageData {
+            // Every Claude plan has the 5-hour and weekly windows
+            types += [.fiveHour, .sevenDay]
+            if data.extraUsage?.enabled == true { types.append(.extraUsage) }
+            if data.opus != nil { types.append(.opusWeekly) }
+            if data.sonnet != nil { types.append(.sonnetWeekly) }
+        }
+        if let codex = codexUsageData {
+            // Codex has dropped its 5-hour window before, so neither window is assumed
+            if codex.primary != nil { types.append(.codexPrimary) }
+            if codex.secondary != nil { types.append(.codexSecondary) }
+            if codex.extraUsage?.enabled == true { types.append(.codexExtraUsage) }
+        }
+        if let gemini = geminiUsageData {
+            if gemini.fiveHour != nil { types.append(.geminiFiveHour) }
+            if gemini.weekly != nil { types.append(.geminiWeekly) }
+            // Antigravity's Claude/GPT pool only once it has been used, so it doesn't crowd the column
+            if let used = gemini.thirdPartyFiveHour, used.percentage > 0 { types.append(.antigravityThirdPartyFiveHour) }
+            if let used = gemini.thirdPartyWeekly, used.percentage > 0 { types.append(.antigravityThirdPartyWeekly) }
+        }
+        return types
+    }
 
-        // 现在所有限制类型都支持彩色显示
-        // 只要有图标就可以使用彩色主题
-        return !activeTypes.isEmpty
+    /// Color needs at least one metric to tint; with everything hidden the icon falls back to monochrome
+    func canUseColoredTheme(usageData: UsageData?) -> Bool {
+        !getActiveDisplayTypes(usageData: usageData, forMenuBar: true).isEmpty
     }
 }
 

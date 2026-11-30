@@ -16,7 +16,7 @@ Gemini usage comes from [Antigravity](https://antigravity.google)'s quota summar
 
 ## Build
 
-Requires Xcode 26 and macOS 13+.
+Requires Xcode 26 and macOS 26+.
 
 ```bash
 swift test                                # unit tests for the pure model/parsing code
@@ -24,7 +24,7 @@ xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Deb
 scripts/install.sh                        # Release build, installed to /Applications
 ```
 
-The project builds with ad-hoc signing (`CODE_SIGN_IDENTITY = "-"`). There is no updater; reinstall with `scripts/install.sh`.
+The project signs with a local Apple Development identity so keychain "Always Allow" survives reinstalls. There is no updater; reinstall with `scripts/install.sh`.
 
 ## Origin and license
 

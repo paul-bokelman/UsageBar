@@ -290,7 +290,7 @@ struct UsageDetailView: View {
 
                                 if activeDisplayTypes.contains(.fiveHour) &&
                                    activeDisplayTypes.contains(.sevenDay) {
-                                    let sevenDayPercentage = data.sevenDay?.percentage ?? (UserSettings.shared.shouldShowCustomPlaceholderInPopover ? 0 : nil)
+                                    let sevenDayPercentage = data.sevenDay?.percentage
 
                                     if let percentage = sevenDayPercentage {
                                         let outerRingRange = UsageRingDisplay.displayedTrimRange(
@@ -370,7 +370,7 @@ struct UsageDetailView: View {
                             // （如同时出现 Fable + Opus + Sonnet）在此按 Claude API 顺序补齐，
                             // 形状在圆角方 / 斜切方之间轮换，标签用 API 返回的模型名。
                             // 仅智能模式展开全部；自定义模式尊重用户勾选的固定槽位。
-                            if UserSettings.shared.displayMode == .smart {
+                            if activeDisplayTypes.contains(.opusWeekly) || activeDisplayTypes.contains(.sonnetWeekly) {
                                 let overflow = Array(data.weeklyModels.enumerated()).dropFirst(2)
                                 ForEach(overflow, id: \.offset) { entry in
                                     UnifiedLimitRow(

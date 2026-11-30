@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GeminiAPIService.shared.autoConnectIfNeeded()
 
         if !settings.hasAnyValidCredentials {
-            menuBarManager.openSettingsWindow(tab: .accounts)
+            menuBarManager.openSettingsWindow(pane: .claude)
         }
 
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
@@ -48,6 +48,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.settings.syncLaunchAtLoginStatus()
             }
             .store(in: &cancellables)
+    }
+
+    /// Launching the app again (Spotlight, Finder) opens Settings, since there's no window to bring forward
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        menuBarManager.openSettingsWindow()
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

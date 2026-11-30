@@ -29,58 +29,17 @@
 "usage.codex_relogin" = "Sign In Again";
 
 // MARK: - Settings - Tabs
-"settings.tab.display" = "Display";
-"settings.tab.data" = "Data";
-"settings.tab.general" = "General";
-"settings.tab.accounts" = "Accounts";
 
 // MARK: - Settings - General
-"settings.general.launch_section" = "Launch at Login";
-"settings.general.launch_at_login" = "Start automatically at login";
-"settings.general.launch_hint" = "When enabled, the app will launch automatically when you log in to your system";
-"settings.general.display_section" = "Menu Bar Appearance";
-"settings.general.menubar_icon" = "Menu Bar Icon";
-"settings.general.menubar_hint" = "Choose what to display in the menu bar";
-"settings.general.menubar_theme" = "Menu Bar Theme";
-"settings.general.menubar_icon_size" = "Icon Size";
-"settings.general.display_content" = "Display Content";
-"settings.general.refresh_section" = "Refresh Settings";
-"settings.general.refresh_interval" = "Fixed Refresh Interval";
-"settings.general.refresh_hint_smart" = "Automatically adjust refresh frequency based on usage (1 min when active, up to 10 min when idle)";
-"settings.general.refresh_hint_fixed" = "Refresh data at fixed time intervals";
-"settings.general.reset_button" = "Reset All to Defaults";
-"icon_style.color_translucent" = "Color Translucent";
-"icon_style.color_with_background" = "Color with Background";
-"icon_style.monochrome" = "Monochrome";
-"icon_style.color_translucent_desc" = "Colored rings with no background; the numbers follow the menu bar's light or dark appearance automatically";
-"icon_style.color_with_background_desc" = "Adds a thin backdrop behind each ring, for busy wallpapers where the numbers are hard to pick out";
-"icon_style.monochrome_desc" = "Automatically adapts to system menu bar style, clean and elegant";
 
-"menu_bar_icon_size.small" = "Compact";
-"menu_bar_icon_size.medium" = "Standard";
-"menu_bar_icon_size.large" = "Prominent";
 
 // MARK: - Settings - Authentication
-"settings.auth.session_key_label" = "Session Key";
 
 // MARK: - Icon Display Mode
-"display.percentage_only" = "Percentage Only";
-"display.icon_only" = "Icon Only";
-"display.both" = "Icon and Percentage";
-"display.none" = "No Display";
-"display.show_icon" = "Show Icon";
-"display.show_percentage" = "Show Percentage";
 
 // MARK: - Refresh Interval
-"refresh.smart_mode" = "Smart Frequency";
-"refresh.fixed_mode" = "Fixed Frequency";
-"refresh.1_minute" = "1 minute";
-"refresh.3_minutes" = "3 minutes";
-"refresh.5_minutes" = "5 minutes";
-"refresh.10_minutes" = "10 minutes";
 
 // MARK: - Window Titles
-"window.settings_title" = "UsageBar Settings";
 
 // MARK: - Usage Data Formatting
 "usage_data.not_started_reset" = "Reset time shown after usage begins";
@@ -107,12 +66,6 @@
 "error.showing_cached_data" = "Showing last fetched data";
 
 // MARK: - Launch at Login
-"launch.status.enabled" = "Enabled";
-"launch.status.disabled" = "Disabled";
-"launch.status.requires_approval" = "Awaiting Authorization";
-"launch.error.title" = "Launch at Login Error";
-"launch.error.enable" = "Failed to enable launch at login";
-"launch.error.disable" = "Failed to disable launch at login";
 
 // MARK: - Limit Types (v2.0.0)
 "five_hour_limit" = "5-Hour Limit";
@@ -132,17 +85,6 @@
 "detail_row.extra_usage" = "Extra Usage";
 
 // MARK: - Display Options (v2.0.0)
-"display_options" = "Limit Types";
-"smart_display" = "Smart Display";
-"smart_display_description" = "Automatically display all limit types with data";
-"custom_display" = "Custom Display";
-"custom_display_description" = "Manually select which limits to display";
-"display_mode_label" = "Display Mode";
-"select_limit_types" = "Select Limit Types to Display";
-"circular_icon_constraint" = "At least one circular limit must be selected";
-"colored_theme_unavailable" = "Colored themes are only available when showing 1-2 circular icons without other types";
-"custom_display.menu_bar_only_toggle" = "Apply only to menu bar";
-"custom_display.menu_bar_only_description" = "When on, the popover ignores this selection and shows all available limits.";
 
 // MARK: - General (v2.0.0)
 "unknown" = "Unknown";
@@ -171,38 +113,14 @@
 "loading_animation.current" = "Loading Animation: %@";
 
 // MARK: - Time Format
-"time_format.system" = "Follow System";
-"time_format.twelve_hour" = "12-Hour (2:30 PM)";
-"time_format.twenty_four_hour" = "24-Hour (14:30)";
-"settings.general.time_format_section" = "Time Format";
-"settings.general.time_format_hint" = "Choose how time is displayed throughout the app";
-"settings.general.time_format_preview" = "Preview";
 
 // MARK: - Appearance
-"appearance.system" = "System";
-"appearance.light" = "Light";
-"appearance.dark" = "Dark";
-"settings.general.appearance_section" = "Appearance";
-"settings.general.appearance_hint" = "Choose the app's color scheme, or follow system settings";
 
 // MARK: - Account Management (v2.1.0)
-"account.list_title" = "Accounts";
-"account.no_accounts" = "No accounts configured. Add an account to get started.";
-"account.add_account" = "Add Account";
-"account.current_account" = "Current Claude Account";
-"account.alias" = "Alias";
-"account.clear_alias" = "Clear Alias";
-"account.organization_id" = "Organization ID";
-"account.copy_org_id" = "Copy Organization ID";
-"account.delete_account" = "Delete This Account";
-"account.delete_confirm_title" = "Delete Account";
-"account.delete_confirm_message" = "Are you sure you want to delete this account? This action cannot be undone.";
-"account.delete" = "Delete";
 "account.cancel" = "Cancel";
 
 // MARK: - Web Login (v2.2.0)
 "weblogin.window_title" = "Sign in to Claude";
-"weblogin.browser_login" = "Browser Login";
 "weblogin.loading" = "Loading login page...";
 "weblogin.validating" = "Verifying credentials...";
 "weblogin.success" = "Successfully added account: %@";
@@ -212,21 +130,10 @@
 "weblogin.codex_waiting_for_login" = "Please sign in to your ChatGPT account";
 
 // MARK: - Codex Account (v2.7.0)
-"account.claude_accounts" = "Claude Accounts";
-"account.codex_accounts" = "Codex Accounts";
-"account.codex_current_account" = "Current Codex Account";
 
 // MARK: - Graph Type
-"graph_type.circular" = "Ring";
-"graph_type.linear" = "Pace";
 
 // MARK: - Graph Style Settings
-"graph_style.title" = "Graph Style";
-"graph_style.hint" = "Choose how usage is visualized";
-"graph_style.circular_description" = "Shows usage as a percentage ring";
-"graph_style.linear_description" = "Plots each limit against an even usage pace";
-"graph_style.weekdays_only" = "Weekdays only";
-"graph_style.weekdays_only_description" = "Weekly limits pace against weekday time only; Saturday and Sunday are skipped";
 
 /* Codex OAuth Login (system browser) */
 "weblogin.codex_oauth_preparing" = "Preparing sign-in…";
@@ -251,10 +158,6 @@
 "usage.gemini_relogin" = "Open Antigravity";
 "gemini_five_hour_limit" = "Gemini 5-Hour Limit";
 "gemini_weekly_limit" = "Gemini Weekly Limit";
-"account.gemini_accounts" = "Gemini Account";
-"account.add_gemini_account" = "Connect Gemini through Antigravity";
-"account.gemini_current_account" = "Current Gemini Account";
-"account.gemini_session_note" = "Gemini usage is read from your Antigravity sign-in. Removing the account stops UsageBar reading it; Antigravity stays signed in.";
 "gemini.error.signed_out" = "Sign in to Antigravity to see Gemini usage.";
 "gemini.error.unavailable" = "Couldn't read Gemini usage from Antigravity. An Antigravity update may have changed how it works.";
 "account.gemini_connect_failed_title" = "Couldn't connect Gemini";

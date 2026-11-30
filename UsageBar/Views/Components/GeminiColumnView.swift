@@ -30,12 +30,11 @@ struct GeminiColumnView: View {
 
     private var primaryRingData: GeminiUsageData.LimitData? {
         let placeholder = GeminiUsageData.LimitData(percentage: 0, resetsAt: nil)
-        let showPlaceholder = UserSettings.shared.shouldShowCustomPlaceholderInPopover
         switch primaryRingType {
         case .geminiFiveHour:
-            return geminiUsageData.fiveHour ?? (showPlaceholder ? placeholder : nil)
+            return geminiUsageData.fiveHour
         case .geminiWeekly:
-            return geminiUsageData.weekly ?? (showPlaceholder ? placeholder : nil)
+            return geminiUsageData.weekly
         default:
             return nil
         }

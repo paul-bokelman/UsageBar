@@ -182,17 +182,9 @@ class MenuBarUI: NSObject {
         // 激活应用，使 popover 能够正确响应焦点变化
         NSApp.activate(ignoringOtherApps: true)
 
-        // Popover 挂在系统状态栏上，继承状态栏外观而非 NSApp.appearance
-        // 需要在每次打开时显式设置，确保与用户偏好同步
-        switch settings.appearance {
-        case .system:
-            let isDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
-            popover.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
-        case .light:
-            popover.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            popover.appearance = NSAppearance(named: .darkAqua)
-        }
+        // The popover hangs off the status bar, which doesn't track NSApp's appearance; match the system
+        let isDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+        popover.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
 
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
 
@@ -685,7 +677,7 @@ class MenuBarUI: NSObject {
     private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil) -> String {
         let isMulti = settings.isMultiProviderActive
         guard let data = usageData else {
-            var key = "no_data_\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_\(settings.displayMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
+            var key = "no_data_\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
             if let codex = codexUsageData {
                 let activeTypes = settings.getActiveDisplayTypes(usageData: nil, codexUsageData: codex, geminiUsageData: geminiUsageData, forMenuBar: true)
                     .map(\.rawValue)

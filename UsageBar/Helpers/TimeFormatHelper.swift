@@ -10,7 +10,7 @@ enum AppLocale {
     static let current = Locale(identifier: "en_US")
 }
 
-/// Reset-time formatting that honors the 12/24-hour preference.
+/// Reset-time formatting that follows the Mac's 12/24-hour setting.
 ///
 /// Formatters are cached: the popover formats every row on each render. The cache is keyed by
 /// the hour cycle and template, and the time zone is re-applied per call so a zone change
@@ -49,16 +49,8 @@ enum TimeFormatHelper {
 
     // MARK: - Detection
 
-    static var uses24HourFormat: Bool {
-        switch UserSettings.shared.timeFormatPreference {
-        case .system: return systemUses24HourFormat
-        case .twelveHour: return false
-        case .twentyFourHour: return true
-        }
-    }
-
     /// The Mac's own 12/24-hour setting (from the user's locale, not the app's en_US formatting locale)
-    static var systemUses24HourFormat: Bool {
+    static var uses24HourFormat: Bool {
         !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
     }
 
