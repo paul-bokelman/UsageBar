@@ -26,7 +26,7 @@ struct GeneralPane: View {
             Section("Menu Bar") {
                 LabeledContent("Style") {
                     ThumbnailPicker(selection: $settings.iconStyleMode, options: IconStyleMode.allCases, title: \.shortName) { style in
-                        MenuBarIconImage(data: data, overrides: .init(style: style), singleProvider: true, button: button)
+                        MenuBarIconImage(data: data, overrides: .init(style: style, size: .large), singleProvider: true, button: button)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(menuBarBackdrop)
                             .clipShape(.rect(cornerRadius: 8))
@@ -34,7 +34,7 @@ struct GeneralPane: View {
                 }
                 LabeledContent("Show") {
                     ThumbnailPicker(selection: $settings.iconDisplayMode, options: [.percentageOnly, .both, .iconOnly], title: \.shortName) { content in
-                        MenuBarIconImage(data: data, overrides: .init(content: content), singleProvider: true, button: button)
+                        MenuBarIconImage(data: data, overrides: .init(content: content, size: .large), singleProvider: true, button: button)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(menuBarBackdrop)
                             .clipShape(.rect(cornerRadius: 8))

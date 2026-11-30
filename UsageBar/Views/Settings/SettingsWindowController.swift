@@ -14,12 +14,16 @@ final class SettingsTabsController: NSTabViewController {
         super.init(nibName: nil, bundle: nil)
         tabStyle = .toolbar
         canPropagateSelectedChildViewControllerTitle = true
-        transitionOptions = [.crossfade, .allowUserInteraction]
+        // No crossfade: panes swap instantly, like Safari and Mail
+        transitionOptions = [.allowUserInteraction]
 
         for pane in SettingsPane.allCases {
             let host = NSHostingController(rootView: SettingsPaneView(pane: pane, data: data, button: button))
             host.sizingOptions = .preferredContentSize
             host.title = pane.title
+            // Lay each pane out now so its size is known before it is first shown; otherwise
+            // the window resizes to a stale size on switch and then jumps to the right one
+            host.view.layoutSubtreeIfNeeded()
             let item = NSTabViewItem(viewController: host)
             item.label = pane.title
             item.image = pane.image
@@ -30,6 +34,12 @@ final class SettingsTabsController: NSTabViewController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        // Icons only; the window title already names the pane
+        view.window?.toolbar?.displayMode = .iconOnly
+    }
 
     func select(_ pane: SettingsPane) {
         if let index = SettingsPane.allCases.firstIndex(of: pane) {
@@ -45,22 +55,25 @@ final class SettingsTabsController: NSTabViewController {
     }
 }
 
-/// One pane at the window's fixed width; its height follows the content
+/// One pane at the window's fixed width. Provider panes size to their content; General is the
+/// one pane that can outgrow a laptop screen, so it gets a fixed height and scrolls.
 private struct SettingsPaneView: View {
+    static let width: CGFloat = 520
+    static let maxHeight: CGFloat = 620
+
     let pane: SettingsPane
     @ObservedObject var data: DataRefreshManager
     weak var button: NSStatusBarButton?
 
     var body: some View {
-        Group {
-            if let provider = pane.provider {
-                ProviderPane(provider: provider, data: data)
-            } else {
-                GeneralPane(data: data, button: button)
-            }
+        if let provider = pane.provider {
+            ProviderPane(provider: provider, data: data)
+                .scrollDisabled(true)
+                .frame(width: Self.width)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            GeneralPane(data: data, button: button)
+                .frame(width: Self.width, height: Self.maxHeight)
         }
-        .scrollDisabled(true)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }

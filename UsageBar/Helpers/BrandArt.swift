@@ -2,7 +2,7 @@
 //  BrandArt.swift
 //  UsageBar
 //
-//  Hand-drawn style artwork, drawn in code: the app icon (an inked gauge on paper) and loose,
+//  Hand-drawn style artwork, drawn in code: the app icon (a glowing gauge on a dark squircle) and loose,
 //  felt-tip interpretations of the Claude, Codex and Gemini marks. Everything is vector and
 //  seeded, so it is sharp at any size and draws the same wobble every time.
 //
@@ -38,24 +38,34 @@ nonisolated enum BrandArt {
         return image
     }
 
-    /// The app icon on the macOS icon grid (824/1024 body, soft shadow)
+    /// The app icon on the macOS icon grid (824/1024 body, soft shadow): a dark squircle with a
+    /// glowing gauge, after the system's dark icon style
     static func drawAppIcon(in ctx: CGContext, rect: CGRect) {
         let body = rect.insetBy(dx: rect.width * 100 / 1024, dy: rect.height * 100 / 1024)
-        let shape = CGPath(roundedRect: body, cornerWidth: body.width * 0.2237, cornerHeight: body.width * 0.2237, transform: nil)
+        let radius = body.width * 0.2237
+        let shape = CGPath(roundedRect: body, cornerWidth: radius, cornerHeight: radius, transform: nil)
 
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: rect.height * 0.012), blur: rect.width * 0.03,
-                      color: NSColor.black.withAlphaComponent(0.28).cgColor)
+                      color: NSColor.black.withAlphaComponent(0.35).cgColor)
         ctx.addPath(shape)
-        ctx.setFillColor(Palette.paperBottom)
+        ctx.setFillColor(Palette.slateBottom)
         ctx.fillPath()
         ctx.restoreGState()
 
         ctx.saveGState()
         ctx.addPath(shape)
         ctx.clip()
-        fillGradient(ctx, colors: [Palette.paperTop, Palette.paperBottom], from: CGPoint(x: body.midX, y: body.minY), to: CGPoint(x: body.midX, y: body.maxY))
+        fillGradient(ctx, colors: [Palette.slateTop, Palette.slateBottom], from: CGPoint(x: body.midX, y: body.minY), to: CGPoint(x: body.midX, y: body.maxY))
         drawGauge(in: ctx, rect: body)
+        ctx.restoreGState()
+
+        // Hairline rim, brighter along the top edge, like light catching glass
+        ctx.saveGState()
+        let rim = CGPath(roundedRect: body.insetBy(dx: rect.width * 0.002, dy: rect.width * 0.002), cornerWidth: radius, cornerHeight: radius, transform: nil)
+        ctx.addPath(rim.copy(strokingWithWidth: rect.width * 0.004, lineCap: .round, lineJoin: .round, miterLimit: 4))
+        ctx.clip()
+        fillGradient(ctx, colors: [CGColor(gray: 1, alpha: 0.28), CGColor(gray: 1, alpha: 0.04)], from: CGPoint(x: body.midX, y: body.minY), to: CGPoint(x: body.midX, y: body.maxY))
         ctx.restoreGState()
     }
 
@@ -64,8 +74,9 @@ nonisolated enum BrandArt {
     private enum Palette {
         static let ink = rgb(0x2D2622)
         static let cream = rgb(0xFBF3E6)
-        static let paperTop = rgb(0xFBF4E6)
-        static let paperBottom = rgb(0xEEDDC2)
+        static let slateTop = rgb(0x3A3A40)
+        static let slateBottom = rgb(0x17171A)
+        static let needle = rgb(0xF4F1EC)
         static let claudeTop = rgb(0xE0845F)
         static let claudeBottom = rgb(0xC9623F)
         static let codexTop = rgb(0x6F7BFF)
@@ -73,9 +84,9 @@ nonisolated enum BrandArt {
         static let geminiTop = rgb(0xFFFFFF)
         static let geminiBottom = rgb(0xEEF0F8)
         static let geminiInk = [rgb(0x4796E3), rgb(0x9177C7), rgb(0xCA6673)]
-        static let green = rgb(0x5FAE6A)
-        static let amber = rgb(0xE6A23C)
-        static let red = rgb(0xD5584A)
+        static let green = rgb(0x4CD07A)
+        static let amber = rgb(0xF5B83D)
+        static let red = rgb(0xF2574A)
 
         static func rgb(_ hex: UInt32) -> CGColor {
             CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
@@ -155,44 +166,37 @@ nonisolated enum BrandArt {
 
     // MARK: - Gauge
 
+    /// One gradient arc (green to amber to red) with a needle; slightly hand-drawn, nothing else
     private static func drawGauge(in ctx: CGContext, rect: CGRect) {
         let u = Unit(rect: rect)
         var rng = Seeded(0x6A06E)
-        let (cx, cy) = (0.5, 0.63)
-        let start = 205.0 * .pi / 180, end = -25.0 * .pi / 180
+        let (cx, cy) = (0.5, 0.6)
+        let start = 200.0 * .pi / 180, end = -20.0 * .pi / 180
+        let steps = 40
+        let arc = smooth((0...steps).map { i in
+            let angle = start + (end - start) * Double(i) / Double(steps)
+            return u.polar(cx, cy, r: 0.3 + rng.next(-0.003, 0.003), angle: angle)
+        })
+        let band = arc.copy(strokingWithWidth: u.size(0.11), lineCap: .round, lineJoin: .round, miterLimit: 4)
 
-        func arc(_ from: Double, _ to: Double, r: Double, wobble: Double) -> CGPath {
-            let steps = max(8, Int(abs(to - from) * 18))
-            return smooth((0...steps).map { i in
-                let angle = from + (to - from) * Double(i) / Double(steps)
-                return u.polar(cx, cy, r: r + rng.next(-wobble, wobble), angle: angle)
-            })
-        }
-
-        // Felt-tip color zones, slightly overlapping like marker passes
-        let zones: [(CGColor, Double)] = [(Palette.green, 0), (Palette.amber, 1), (Palette.red, 2)]
-        let span = (end - start) / 3
-        for (color, index) in zones {
-            let a = start + span * index - (index > 0 ? 0.03 : 0)
-            let b = start + span * (index + 1)
-            stroke(arc(a, b, r: 0.315, wobble: 0.005), width: u.size(0.095), ink: .color(color.copy(alpha: 0.92)!), in: ctx, rect: rect)
-        }
-
-        // Inked rim and ticks
-        stroke(arc(start - 0.05, end + 0.05, r: 0.415, wobble: 0.006), width: u.size(0.026), ink: .color(Palette.ink), in: ctx, rect: rect)
-        for i in 0...8 {
-            let angle = start + (end - start) * Double(i) / 8 + rng.next(-0.02, 0.02)
-            let long = i % 2 == 0
-            let tick = [u.polar(cx, cy, r: 0.415, angle: angle), u.polar(cx, cy, r: long ? 0.365 : 0.385, angle: angle + rng.next(-0.02, 0.02))]
-            stroke(sketchPolyline(tick), width: u.size(long ? 0.022 : 0.016), ink: .color(Palette.ink), in: ctx, rect: rect)
-        }
+        // Soft glow under the arc, then the arc itself
+        ctx.saveGState()
+        ctx.setShadow(offset: .zero, blur: u.size(0.06), color: Palette.amber.copy(alpha: 0.45))
+        ctx.addPath(band)
+        ctx.setFillColor(Palette.amber)
+        ctx.fillPath()
+        ctx.restoreGState()
+        ctx.saveGState()
+        ctx.addPath(band)
+        ctx.clip()
+        fillGradient(ctx, colors: [Palette.green, Palette.amber, Palette.red], from: u.point(0.18, 0.5), to: u.point(0.82, 0.5))
+        ctx.restoreGState()
 
         // Needle and hub
-        let needleAngle = 68.0 * .pi / 180
-        let needle = [u.polar(cx, cy, r: 0.0, angle: needleAngle), u.polar(cx, cy, r: 0.16, angle: needleAngle + 0.02), u.polar(cx, cy, r: 0.3, angle: needleAngle - 0.01)]
-        stroke(smooth(needle), width: u.size(0.042), ink: .color(Palette.ink), in: ctx, rect: rect)
-        fill(wobblyCircle(u, cx, cy, r: 0.065, rng: &rng), ink: .color(Palette.ink), in: ctx, rect: rect)
-        fill(wobblyCircle(u, cx - 0.012, cy - 0.012, r: 0.016, rng: &rng), ink: .color(Palette.cream), in: ctx, rect: rect)
+        let needleAngle = 62.0 * .pi / 180
+        let needle = [u.polar(cx, cy, r: 0, angle: needleAngle), u.polar(cx, cy, r: 0.13, angle: needleAngle + 0.015), u.polar(cx, cy, r: 0.245, angle: needleAngle - 0.01)]
+        stroke(smooth(needle), width: u.size(0.05), ink: .color(Palette.needle), in: ctx, rect: rect)
+        fill(wobblyCircle(u, cx, cy, r: 0.07, rng: &rng), ink: .color(Palette.needle), in: ctx, rect: rect)
     }
 
     // MARK: - Sketch Primitives

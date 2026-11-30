@@ -34,10 +34,28 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var title: String { provider?.displayName ?? "General" }
 
-    /// Toolbar tab image
+    /// Toolbar tab image. The toolbar scales images to fill its 32pt slot, so each badge is drawn
+    /// at 24pt inside a transparent 32pt canvas; all tabs then sit at the same size with even
+    /// padding inside the selection highlight.
     var image: NSImage {
-        if let provider { return ImageHelper.providerMark(provider, size: 24) }
-        return NSImage(systemSymbolName: "gearshape", accessibilityDescription: title) ?? NSImage()
+        let canvas: CGFloat = 32, badge: CGFloat = 24
+        let pane = self
+        return NSImage(size: NSSize(width: canvas, height: canvas), flipped: false) { rect in
+            let frame = rect.insetBy(dx: (canvas - badge) / 2, dy: (canvas - badge) / 2)
+            if let provider = pane.provider {
+                ImageHelper.providerMark(provider, size: badge).draw(in: frame)
+            } else {
+                let shape = NSBezierPath(roundedRect: frame, xRadius: badge * 0.225, yRadius: badge * 0.225)
+                NSGradient(starting: NSColor(white: 0.62, alpha: 1), ending: NSColor(white: 0.42, alpha: 1))?.draw(in: shape, angle: -90)
+                let config = NSImage.SymbolConfiguration(pointSize: badge * 0.58, weight: .medium)
+                    .applying(.init(paletteColors: [.white]))
+                if let gear = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+                    gear.draw(at: NSPoint(x: frame.midX - gear.size.width / 2, y: frame.midY - gear.size.height / 2),
+                              from: .zero, operation: .sourceOver, fraction: 1)
+                }
+            }
+            return true
+        }
     }
 
     /// UserDefaults key of the last pane viewed; the window reopens on it
@@ -212,7 +230,7 @@ struct MenuBarPreview: View {
             .background(dark ? Color.black.opacity(0.18) : Color.white.opacity(0.25))
             Spacer(minLength: 0)
         }
-        .frame(height: 76)
+        .frame(height: 50)
         .background {
             LinearGradient(
                 colors: dark
