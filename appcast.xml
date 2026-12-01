@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sparkle update feed for UsageBar. Written by scripts/release.sh; newest release first. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>UsageBar</title>
+    <link>https://github.com/paul-bokelman/UsageBar</link>
+    <description>UsageBar releases</description>
+    <language>en</language>
+    <item>
+      <title>Version 1.0.0</title>
+      <pubDate>Tue, 01 Dec 2026 01:36:42 GMT</pubDate>
+      <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.0.0</link>
+      <sparkle:version>1.0.0</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[
+The first public release of UsageBar: your Claude, Codex and Gemini limits, live in the menu bar.
+
+### Highlights
+
+- **Every limit at a glance.** Rings in the menu bar for each provider's 5-hour and weekly windows and per-model weekly limits, colored by how close you are.
+- **Rings or pace.** The popover shows every limit with its reset time, as rings or as a pace graph that tells you whether you're spending faster than the window refills.
+- **Claude, Codex and Gemini.** Sign in to Claude and ChatGPT in your browser; Gemini connects through Antigravity on its own.
+- **Stays up to date.** UsageBar checks for new versions daily and can install them for you (Settings › About).
+
+### Install
+
+Download **UsageBar.dmg** below, open it and drag UsageBar into Applications. Requires macOS 26 or later.
+]]></description>
+      <enclosure url="https://github.com/paul-bokelman/UsageBar/releases/download/v1.0.0/UsageBar.dmg" type="application/octet-stream" sparkle:edSignature="Oz+rX+h/3ReB/zeffZNuIO76v9b5uQzvodIw9o5hzqE2JId0v2If8DqC/9s9RWziv1qp10/BWAlQFnr1HyHGAQ==" length="3000025"/>
+    </item>
+  </channel>
+</rss>
