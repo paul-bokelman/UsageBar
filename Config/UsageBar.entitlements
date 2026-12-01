@@ -13,5 +13,11 @@
 	-->
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- Sparkle's installer and status XPC services (see Info.plist) -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 </dict>
 </plist>

@@ -2,7 +2,7 @@
 //  SettingsWindowController.swift
 //  UsageBar
 //
-//  Settings window: native toolbar tabs (General plus one per provider), like Safari or Mail.
+//  Settings window: native toolbar tabs (General, one per provider, About), like Safari or Mail.
 //  The window resizes to each pane, keeps no OK/Apply buttons, and reopens on the last pane.
 //
 
@@ -68,6 +68,11 @@ private struct SettingsPaneView: View {
     var body: some View {
         if let provider = pane.provider {
             ProviderPane(provider: provider, data: data)
+                .scrollDisabled(true)
+                .frame(width: Self.width)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if pane == .about {
+            AboutPane()
                 .scrollDisabled(true)
                 .frame(width: Self.width)
                 .fixedSize(horizontal: false, vertical: true)

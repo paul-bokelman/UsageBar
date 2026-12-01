@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8873E5012F00990000ACFF5C /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 8873E5032F00990000ACFF5C /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8873E5012F00990000ACFF5C /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -67,6 +69,9 @@
 				8873E4D12E9F61C700ACFF5C /* UsageBar */,
 			);
 			name = UsageBar;
+			packageProductDependencies = (
+				8873E5032F00990000ACFF5C /* Sparkle */,
+			);
 			productName = UsageBar;
 			productReference = 8873E4CF2E9F61C700ACFF5C /* UsageBar.app */;
 			productType = "com.apple.product-type.application";
@@ -96,6 +101,9 @@
 			);
 			mainGroup = 8873E4C62E9F61C700ACFF5C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8873E5022F00990000ACFF5C /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8873E4D02E9F61C700ACFF5C /* Products */;
 			projectDirPath = "";
@@ -280,7 +288,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.paulbokelman.UsageBar;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -329,7 +337,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.paulbokelman.UsageBar;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -366,6 +374,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8873E5022F00990000ACFF5C /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8873E5032F00990000ACFF5C /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8873E5022F00990000ACFF5C /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 
 	};

@@ -14,6 +14,8 @@ struct UsageDetailView: View {
     /// Observed directly: any published change re-renders the popover (no mirrored copies or bindings)
     @ObservedObject var data: DataRefreshManager
     @ObservedObject var refreshState: RefreshState
+    /// Badges the gear when a background check found an update
+    @ObservedObject private var updater = AppUpdater.shared
     /// 菜单操作回调
     var onMenuAction: ((MenuAction) -> Void)? = nil
 
@@ -56,6 +58,8 @@ struct UsageDetailView: View {
     /// 菜单操作类型
     enum MenuAction {
         case settings
+        /// Settings, on About (where a waiting update is offered)
+        case about
         /// Settings, on that provider's tab
         case account(ProviderType)
         case refresh
@@ -492,15 +496,23 @@ struct UsageDetailView: View {
         .disabled(!refreshState.canRefresh || refreshState.isRefreshing)
         .focusable(false)
 
-        Button(action: { onMenuAction?(.settings) }) {
+        Button(action: { onMenuAction?(updater.hasPendingUpdate ? .about : .settings) }) {
             Image(systemName: "gearshape")
                 .font(.system(size: 14))
                 .foregroundColor(.secondary)
                 .frame(width: 20, height: 20)
+                .overlay(alignment: .topTrailing) {
+                    if updater.hasPendingUpdate {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 1, y: -1)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help("Settings")
+        .help(updater.hasPendingUpdate ? "Update available" : "Settings")
     }
 
     @ViewBuilder

@@ -11,7 +11,7 @@ import SwiftUI
 // MARK: - Panes
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, claude, codex, gemini
+    case general, claude, codex, gemini, about
 
     var id: Self { self }
 
@@ -25,14 +25,20 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var provider: ProviderType? {
         switch self {
-        case .general: nil
+        case .general, .about: nil
         case .claude: .claude
         case .codex: .codex
         case .gemini: .gemini
         }
     }
 
-    var title: String { provider?.displayName ?? "General" }
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .about: "About"
+        default: provider?.displayName ?? ""
+        }
+    }
 
     /// Toolbar tab image. The toolbar scales images to fill its 32pt slot, so each badge is drawn
     /// at 24pt inside a transparent 32pt canvas; all tabs then sit at the same size with even
@@ -44,6 +50,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             let frame = rect.insetBy(dx: (canvas - badge) / 2, dy: (canvas - badge) / 2)
             if let provider = pane.provider {
                 ImageHelper.providerMark(provider, size: badge).draw(in: frame)
+            } else if pane == .about {
+                // The app icon's artwork fills about 80% of its canvas; scale it up to match the badges
+                NSApp.applicationIconImage.draw(in: frame.insetBy(dx: -badge * 0.11, dy: -badge * 0.11))
             } else {
                 let shape = NSBezierPath(roundedRect: frame, xRadius: badge * 0.225, yRadius: badge * 0.225)
                 NSGradient(starting: NSColor(white: 0.62, alpha: 1), ending: NSColor(white: 0.42, alpha: 1))?.draw(in: shape, angle: -90)

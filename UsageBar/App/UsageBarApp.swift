@@ -35,7 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         menuBarManager = MenuBarManager()
+        #if DEBUG
+        if DemoMode.isActive {
+            menuBarManager.showDemoData()
+            if DemoMode.checksForUpdates { AppUpdater.shared.start() }
+            return
+        }
+        #endif
         menuBarManager.startRefreshing()
+        AppUpdater.shared.start()
         // Gemini usage comes from Antigravity's sign-in; pick it up without a setup step
         GeminiAPIService.shared.autoConnectIfNeeded()
 

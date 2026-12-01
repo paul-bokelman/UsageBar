@@ -32,5 +32,25 @@
     <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Paul Bokelman. MIT License.</string>
+
+    <!--
+        Sparkle updates. The feed is appcast.xml on main, written by scripts/release.sh.
+        SUPublicEDKey pairs with the EdDSA private key in the release machine's login keychain
+        (Sparkle's generate_keys); losing that key strands every install, so keep a backup.
+        Under App Sandbox, Sparkle installs through its bundled Installer XPC service, which
+        needs SUEnableInstallerLauncherService plus the mach-lookup exceptions in the entitlements.
+    -->
+    <key>SUFeedURL</key>
+    <string>https://raw.githubusercontent.com/paul-bokelman/UsageBar/main/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>glfDTQGBT95C1iJCYFkz/NE+6n6iqWyCOVGSo32sxfw=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
+    <key>SUEnableInstallerLauncherService</key>
+    <true/>
 </dict>
 </plist>

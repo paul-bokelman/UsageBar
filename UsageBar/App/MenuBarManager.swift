@@ -93,6 +93,9 @@ final class MenuBarManager {
         case .settings:
             closePopover()
             openSettingsWindow()
+        case .about:
+            closePopover()
+            openSettingsWindow(pane: .about)
         case .account(let provider):
             closePopover()
             openSettingsWindow(pane: SettingsPane(provider: provider))
@@ -219,6 +222,20 @@ final class MenuBarManager {
         dataManager.startRefreshing()
     }
     
+    #if DEBUG
+    /// Sample data for screenshots; see DemoMode
+    func showDemoData() {
+        dataManager.usageData = DemoMode.claude
+        dataManager.codexUsageData = DemoMode.codex
+        dataManager.geminiUsageData = DemoMode.gemini
+        if DemoMode.opensPopover {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.togglePopover()
+            }
+        }
+    }
+    #endif
+
     // MARK: - Settings Window
     
     /// Opens Settings on `pane`, or on the pane viewed last when nil.

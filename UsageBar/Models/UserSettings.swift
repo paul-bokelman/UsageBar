@@ -247,6 +247,9 @@ class UserSettings: ObservableObject {
     /// Providers that are configured, in display order (Claude, Codex, Gemini).
     /// Drives the popover columns and the menu bar icon groups.
     var activeProviders: [ProviderType] {
+        #if DEBUG
+        if DemoMode.isActive { return ProviderType.allCases }
+        #endif
         return ProviderType.allCases.filter { hasAccounts(for: $0) }
     }
 

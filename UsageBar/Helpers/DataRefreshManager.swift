@@ -104,6 +104,9 @@ final class DataRefreshManager: ObservableObject {
     /// - Parameter bypassBackoff: 是否无视失败退避。只有用户主动操作（手动刷新、打开 Popover）传 true；
     ///   定时器、系统唤醒、重置验证等自动触发都必须遵守退避，避免限流期间按固定间隔持续重试
     func fetchUsage(bypassBackoff: Bool = false) {
+        #if DEBUG
+        if DemoMode.isActive { return }
+        #endif
         let claudeEnabled = shouldFetchClaudeUsage
         let codexEnabled = shouldFetchCodexUsage
         let geminiEnabled = shouldFetchGeminiUsage
@@ -450,6 +453,9 @@ final class DataRefreshManager: ObservableObject {
     /// 与手动刷新同属用户主动操作，不受失败退避约束；只有 10 秒内刚发过请求时跳过，
     /// 那时的数据已是最新，重复请求只会形成连发（日志里连发正是触发 429 的原因）
     func refreshOnPopoverOpen() {
+        #if DEBUG
+        if DemoMode.isActive { return }
+        #endif
         let now = Date()
 
         // 用户打开详细界面，强制切换到活跃模式（1分钟刷新）
