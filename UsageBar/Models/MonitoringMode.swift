@@ -4,7 +4,6 @@
 //
 //  Extracted from UserSettings.swift so SmartRefreshPolicy (and its tests) don't
 //  need to pull in UserSettings' full AppKit/Keychain dependency footprint.
-//  Copyright © 2025 f-is-h. All rights reserved.
 //
 
 import Foundation

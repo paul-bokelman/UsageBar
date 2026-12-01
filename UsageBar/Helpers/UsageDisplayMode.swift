@@ -2,8 +2,6 @@
 //  UsageDisplayMode.swift
 //  UsageBar
 //
-//  Copyright © 2025 f-is-h. All rights reserved.
-//
 
 import Foundation
 

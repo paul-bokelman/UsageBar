@@ -5,7 +5,6 @@
 //  Extracted from UserSettings.swift (审计报告 4.1)：账户 CRUD、Keychain 持久化、
 //  当前账户 ID、silentlyUpdate*Token 等多账户逻辑独立成一个可组合的 ObservableObject。
 //  UserSettings 通过 accountStore 属性持有并转发，对外 API 保持不变。
-//  Copyright © 2025 f-is-h. All rights reserved.
 //
 
 import Foundation

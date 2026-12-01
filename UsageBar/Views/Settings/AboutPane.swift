@@ -2,7 +2,7 @@
 //  AboutPane.swift
 //  UsageBar
 //
-//  Version, updates, links and credits.
+//  Version, updates and links.
 //
 
 import SwiftUI
@@ -41,12 +41,6 @@ struct AboutPane: View {
                 link("GitHub", systemImage: "chevron.left.forwardslash.chevron.right", Self.repo)
                 link("Release Notes", systemImage: "doc.text", Self.repo.appending(path: "releases"))
                 link("Report an Issue", systemImage: "exclamationmark.bubble", Self.repo.appending(path: "issues/new"))
-            } footer: {
-                Text("Based on [Usage4Claude](https://github.com/f-is-h/Usage4Claude) by f-is-h. MIT License.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 4)
             }
         }
         .formStyle(.grouped)

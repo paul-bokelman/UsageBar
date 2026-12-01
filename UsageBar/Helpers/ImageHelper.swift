@@ -2,9 +2,6 @@
 //  ImageHelper.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2025-10-15.
-//  Copyright © 2025 f-is-h. All rights reserved.
-//
 
 import AppKit
 

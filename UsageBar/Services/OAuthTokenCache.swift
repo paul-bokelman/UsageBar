@@ -6,7 +6,6 @@
 //  NSLock + 等待者数组。actor 方法天然串行化：并发调用者在 await 挂起点让出
 //  执行权，后到者发现 refreshTask 已存在就直接复用同一个 Task，无需手动维护
 //  等待者列表或操心「忘记唤醒某个等待者」这类问题。
-//  Copyright © 2025 f-is-h. All rights reserved.
 //
 
 import Foundation

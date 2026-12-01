@@ -2,9 +2,6 @@
 //  PKCE.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2026-06-18.
-//  Copyright © 2026 f-is-h. All rights reserved.
-//
 
 import Foundation
 import CryptoKit

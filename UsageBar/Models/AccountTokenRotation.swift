@@ -14,8 +14,6 @@
 //  修复思路是不再依赖「当前是谁」，改用发起刷新时那一刻的旧 token 反查账号——
 //  token 唯一，找不到就说明账号已被删除或已被另一次刷新写过，此时宁可不写。
 //
-//  Copyright © 2026 f-is-h. All rights reserved.
-//
 
 import Foundation
 

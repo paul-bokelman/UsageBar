@@ -6,6 +6,9 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+- The credit line in Settings › About (the README keeps it), per-file author headers, and `docs/archive/`.
+
 ## [1.0.0] - 2026-11-30
 
 First public release.
@@ -33,12 +36,12 @@ First public release.
 - The popover's ••• menu is now a gear that opens Settings. Quit moved to General. The right-click menu, its account switchers and the status-page links are gone; accounts switch in each provider's tab.
 
 ### Removed
-- Dead code left from the diagnostics report: unused redaction helpers, log accessors, `ProviderAuthPath.displayName`/`of`, onboarding notifications; stale comments about custom display mode and diagnostics. Upstream's product philosophy doc (Claude + Codex only) moved to `docs/archive/`.
+- Dead code left from the diagnostics report: unused redaction helpers, log accessors, `ProviderAuthPath.displayName`/`of`, onboarding notifications; stale comments about custom display mode and diagnostics. The old product philosophy doc (Claude + Codex only) is gone.
 - The app appearance override (light/dark) and the 12/24-hour override; both follow the system.
-- Usage4Claude's update checker and About page (rebuilt, see Added), the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
+- The previous update checker and About page (rebuilt, see Added), the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
 - Every language but English, and the localization tooling.
 - Claude session-cookie sign-in (manual sessionKey entry and the embedded claude.ai login). Claude is OAuth-only; leftover cookie accounts are dropped on launch.
-- Usage4Claude's release scripts, CI, docs screenshots and the screenshot skill.
+- The previous release scripts, CI, docs screenshots and the screenshot skill.
 
 ### Performance
 - The menu bar no longer wakes every second: the popover's 1 Hz refresh timer (which kept running after the popover closed) is gone, and the popover observes the refresh manager directly instead of 14 bindings over mirrored copies.
@@ -55,4 +58,4 @@ First public release.
 - Leaked settings-window and launch-at-login observers; an unreleased URLSession per Codex token refresh.
 
 ### Changed
-- **Project cut and renamed to UsageBar** (from Usage4Claude 3.5.0, MIT). New bundle identifier `com.paulbokelman.UsageBar`, so UsageBar installs alongside the original app and starts with fresh settings and Keychain entries. Ad-hoc signing by default. Sparkle automatic update checks are off until UsageBar has its own release feed. Removed the upstream website, appcast, release automation, donation links and translated READMEs.
+- **Renamed to UsageBar.** New bundle identifier `com.paulbokelman.UsageBar`, so UsageBar starts with fresh settings and Keychain entries. Ad-hoc signing by default. Sparkle automatic update checks are off until UsageBar has its own release feed. Removed the old website, appcast, release automation, donation links and translated READMEs.

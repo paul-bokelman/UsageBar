@@ -9,7 +9,6 @@
 //  现有代码本来就在启动和 didBecomeActive 时用它覆盖存储值，所以这里把 isEnabled
 //  改成直接派生自 status 的计算属性，从根上消灭标志位和竞态：Toggle 绑定
 //  isEnabled，失败时 refreshStatus() 让 status 保持原值，SwiftUI 自动把 Toggle 弹回。
-//  Copyright © 2025 f-is-h. All rights reserved.
 //
 
 import Foundation

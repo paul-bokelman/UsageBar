@@ -4,7 +4,6 @@
 //
 //  Extracted from UserSettings.swift so the 4 级监控模式状态机 can live as pure,
 //  UI/UserDefaults-free logic — cherry-pickable into a SwiftPM test target.
-//  Copyright © 2025 f-is-h. All rights reserved.
 //
 
 import Foundation

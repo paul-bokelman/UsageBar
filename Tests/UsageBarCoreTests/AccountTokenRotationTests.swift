@@ -6,8 +6,6 @@
 //  以前写回走「当前选中账号」，切一次就会把 A 的新 token 写进 B 的条目，
 //  而 refresh_token 一经轮换旧值即作废，两个账号会同时永久登出。
 //
-//  Copyright © 2026 f-is-h. All rights reserved.
-//
 
 import XCTest
 @testable import UsageBarCore

@@ -3,7 +3,6 @@
 //  UsageBar
 //
 //  Created by Claude Code on 2026-02-06.
-//  Copyright © 2026 f-is-h. All rights reserved.
 //
 
 import AppKit

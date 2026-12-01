@@ -2,9 +2,6 @@
 //  LogFormatting.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2026-09.
-//  Copyright © 2025 f-is-h. All rights reserved.
-//
 
 import Foundation
 

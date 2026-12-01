@@ -2,9 +2,6 @@
 //  ClaudeOAuthLoginView.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2026-06-19.
-//  Copyright © 2026 f-is-h. All rights reserved.
-//
 
 import SwiftUI
 

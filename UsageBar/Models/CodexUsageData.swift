@@ -2,9 +2,6 @@
 //  CodexUsageData.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2026-04-24.
-//  Copyright © 2025 f-is-h. All rights reserved.
-//
 //  Pure-data types + parsing for the Codex /backend-api/wham/usage response.
 //  Lives here (not Helpers/) so it can be cherry-picked into a SwiftPM test
 //  target — every symbol here must stay free of `L.*`/`Logger`/UI dependency.

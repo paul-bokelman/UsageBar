@@ -1,7 +1,7 @@
 # UsageBar — Project Overview
 
 A macOS menu bar app that monitors Claude / Codex / Gemini subscription usage. Swift + SwiftUI + AppKit, targeting macOS 26+.
-UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independently; do not sync with or reference upstream.
+UsageBar is developed independently; the only credit to its origin is the README footer (and the notice in LICENSE). Don't add others.
 
 ## Build & Test
 
@@ -37,7 +37,7 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
   `appcast.xml` on main is the live feed, so only `release.sh --publish` should write it
 - Service-layer public completions must always be called back on the main thread
 - `Config/Info.plist` is a static file — edit it directly to change keys
-- Outdated docs go into `docs/archive/`, not left in the `docs/` root
+- Delete outdated docs rather than archiving them; git history keeps them
 
 ## Known Pitfalls
 

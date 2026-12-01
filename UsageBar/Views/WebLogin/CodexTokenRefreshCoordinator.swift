@@ -2,9 +2,6 @@
 //  CodexTokenRefreshCoordinator.swift
 //  UsageBar
 //
-//  Created by f-is-h on 2026-05-13.
-//  Copyright © 2025 f-is-h. All rights reserved.
-//
 
 import Foundation
 
