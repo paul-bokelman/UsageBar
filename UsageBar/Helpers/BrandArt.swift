@@ -2,12 +2,12 @@
 //  BrandArt.swift
 //  UsageBar
 //
-//  Hand-drawn style artwork, drawn in code: the app icon (a glowing gauge on a dark squircle) and loose,
-//  felt-tip interpretations of the Claude, Codex and Gemini marks. Everything is vector and
-//  seeded, so it is sharp at any size and draws the same wobble every time.
+//  Artwork drawn in code: the app icon (a glowing gauge on a dark squircle) and provider badges
+//  built from the real Claude, OpenAI and Gemini marks (BrandLogos). Everything is vector, so it
+//  is sharp at any size.
 //
-//  scripts/make-app-icon.swift compiles this file on its own to export the app icon PNGs,
-//  so it depends on AppKit only.
+//  scripts/make-app-icon.swift compiles this file with BrandLogos.swift to export the app icon
+//  PNGs, so the two depend on AppKit only.
 //
 
 import AppKit
@@ -26,9 +26,7 @@ nonisolated enum BrandArt {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             if template {
-                // The glyph alone sits within ~12% margins; enlarge it to fill the canvas
-                let grown = rect.insetBy(dx: -rect.width * 0.11, dy: -rect.height * 0.11)
-                drawGlyph(mark, in: ctx, rect: grown, ink: .color(NSColor.black.cgColor))
+                drawLogo(mark, in: ctx, rect: rect.insetBy(dx: rect.width * 0.04, dy: rect.height * 0.04), ink: .color(NSColor.black.cgColor))
             } else {
                 drawBadge(mark, in: ctx, rect: rect)
             }
@@ -72,18 +70,12 @@ nonisolated enum BrandArt {
     // MARK: - Palette
 
     private enum Palette {
-        static let ink = rgb(0x2D2622)
-        static let cream = rgb(0xFBF3E6)
         static let slateTop = rgb(0x3A3A40)
         static let slateBottom = rgb(0x17171A)
         static let needle = rgb(0xF4F1EC)
-        static let claudeTop = rgb(0xE0845F)
-        static let claudeBottom = rgb(0xC9623F)
-        static let codexTop = rgb(0x6F7BFF)
-        static let codexBottom = rgb(0x5B3FE0)
-        static let geminiTop = rgb(0xFFFFFF)
-        static let geminiBottom = rgb(0xEEF0F8)
-        static let geminiInk = [rgb(0x4796E3), rgb(0x9177C7), rgb(0xCA6673)]
+        static let claudeClay = rgb(0xD97757)
+        static let openAIBlack = rgb(0x000000)
+        static let geminiGradient = [rgb(0x4796E3), rgb(0x9177C7), rgb(0xCA6673)]
         static let green = rgb(0x4CD07A)
         static let amber = rgb(0xF5B83D)
         static let red = rgb(0xF2574A)
@@ -96,72 +88,48 @@ nonisolated enum BrandArt {
 
     // MARK: - Badges
 
+    /// White marks on each brand's color: Claude clay, OpenAI black, Gemini's gradient
     private static func drawBadge(_ mark: Mark, in ctx: CGContext, rect: CGRect) {
         let shape = CGPath(roundedRect: rect, cornerWidth: rect.width * 0.225, cornerHeight: rect.width * 0.225, transform: nil)
         ctx.saveGState()
         ctx.addPath(shape)
         ctx.clip()
-        let top = CGPoint(x: rect.midX, y: rect.minY), bottom = CGPoint(x: rect.midX, y: rect.maxY)
+        // Gemini's sparkle is thin at its tips, so it gets a little more room
+        let inset = mark == .gemini ? 0.17 : 0.2
+        let logo = rect.insetBy(dx: rect.width * inset, dy: rect.height * inset)
         switch mark {
         case .claude:
-            fillGradient(ctx, colors: [Palette.claudeTop, Palette.claudeBottom], from: top, to: bottom)
-            drawGlyph(.claude, in: ctx, rect: rect, ink: .color(Palette.cream))
+            ctx.setFillColor(Palette.claudeClay)
+            ctx.fill(rect)
+            drawLogo(.claude, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         case .codex:
-            fillGradient(ctx, colors: [Palette.codexTop, Palette.codexBottom], from: top, to: bottom)
-            drawGlyph(.codex, in: ctx, rect: rect, ink: .color(Palette.cream))
+            ctx.setFillColor(Palette.openAIBlack)
+            ctx.fill(rect)
+            drawLogo(.codex, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         case .gemini:
-            fillGradient(ctx, colors: [Palette.geminiTop, Palette.geminiBottom], from: top, to: bottom)
-            drawGlyph(.gemini, in: ctx, rect: rect, ink: .gradient(Palette.geminiInk))
+            fillGradient(ctx, colors: Palette.geminiGradient, from: CGPoint(x: rect.minX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.maxY))
+            drawLogo(.gemini, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         }
         ctx.restoreGState()
     }
 
-    // MARK: - Glyphs
+    // MARK: - Logos
 
     private enum Ink {
         case color(CGColor)
         case gradient([CGColor])
     }
 
-    private static func drawGlyph(_ mark: Mark, in ctx: CGContext, rect: CGRect, ink: Ink) {
-        let u = Unit(rect: rect)
-        switch mark {
-        case .claude:
-            // A loose starburst: uneven rays around a small inked core
-            var rng = Seeded(0xC1A0DE)
-            let rays = 11
-            for i in 0..<rays {
-                let angle = Double(i) / Double(rays) * 2 * .pi + 0.35 + rng.next(-0.1, 0.1)
-                let length = (i % 2 == 0 ? 0.35 : 0.27) * (1 + rng.next(-0.07, 0.07))
-                let points = (0...3).map { step -> CGPoint in
-                    let r = 0.06 + (length - 0.06) * Double(step) / 3
-                    return u.polar(0.5, 0.5, r: r, angle: angle + rng.next(-0.04, 0.04))
-                }
-                stroke(smooth(points), width: u.size(0.072), ink: ink, in: ctx, rect: rect)
-            }
-            fill(wobblyCircle(u, 0.5, 0.5, r: 0.085, rng: &rng), ink: ink, in: ctx, rect: rect)
-
-        case .codex:
-            // A blossom-shaped cloud with a terminal prompt in it
-            var rng = Seeded(0xC0DE)
-            let outline = (0..<84).map { i -> CGPoint in
-                let angle = Double(i) / 84 * 2 * .pi
-                let r = 0.345 + 0.042 * cos(6 * angle + 0.4) + rng.next(-0.004, 0.004)
-                return u.polar(0.5, 0.5, r: r, angle: angle)
-            }
-            stroke(smooth(outline, closed: true), width: u.size(0.058), ink: ink, in: ctx, rect: rect)
-            let chevron = [u.point(0.355 + rng.next(-0.01, 0.01), 0.405), u.point(0.465, 0.5 + rng.next(-0.01, 0.01)), u.point(0.36, 0.6)]
-            stroke(sketchPolyline(chevron), width: u.size(0.064), ink: ink, in: ctx, rect: rect)
-            stroke(smooth([u.point(0.52, 0.61), u.point(0.59, 0.605), u.point(0.655, 0.612)]), width: u.size(0.064), ink: ink, in: ctx, rect: rect)
-
-        case .gemini:
-            // A four-point sparkle, filled and then outlined a little off-register
-            var rng = Seeded(0x6E31)
-            let sparkle = sparklePath(u, inset: 0.12, pinch: 0.07, rng: &rng)
-            fill(sparkle, ink: ink, in: ctx, rect: rect)
-            let offRegister = sparklePath(u, inset: 0.125, pinch: 0.075, rng: &rng)
-            stroke(offRegister, width: u.size(0.03), ink: ink, in: ctx, rect: rect)
+    private static func drawLogo(_ mark: Mark, in ctx: CGContext, rect: CGRect, ink: Ink) {
+        let data: String = switch mark {
+        case .claude: BrandLogos.claude
+        case .codex: BrandLogos.openAI
+        case .gemini: BrandLogos.gemini
         }
+        let scale = rect.width / BrandLogos.viewBox
+        var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: scale, y: scale)
+        guard let path = BrandLogos.path(data).copy(using: &transform) else { return }
+        fill(path, ink: ink, in: ctx, rect: rect)
     }
 
     // MARK: - Gauge
@@ -248,38 +216,10 @@ nonisolated enum BrandArt {
         return path
     }
 
-    /// Straight-ish segments with a slight bow, joined at sharp corners
-    private static func sketchPolyline(_ points: [CGPoint]) -> CGPath {
-        let path = CGMutablePath()
-        path.move(to: points[0])
-        for (a, b) in zip(points, points.dropFirst()) {
-            let mid = CGPoint(x: (a.x + b.x) / 2 + (b.y - a.y) * 0.04, y: (a.y + b.y) / 2 - (b.x - a.x) * 0.04)
-            path.addQuadCurve(to: b, control: mid)
-        }
-        return path
-    }
-
     private static func wobblyCircle(_ u: Unit, _ cx: Double, _ cy: Double, r: Double, rng: inout Seeded) -> CGPath {
         smooth((0..<10).map { i in
             u.polar(cx, cy, r: r * (1 + rng.next(-0.06, 0.06)), angle: Double(i) / 10 * 2 * .pi)
         }, closed: true)
-    }
-
-    /// Four-point sparkle traced point by point, so the tips round off like a felt-tip line
-    private static func sparklePath(_ u: Unit, inset: Double, pinch: Double, rng: inout Seeded) -> CGPath {
-        let tips = [(0.5, inset), (1 - inset, 0.5), (0.5, 1 - inset), (inset, 0.5)]
-        let controls = [(0.5 + pinch, 0.5 - pinch), (0.5 + pinch, 0.5 + pinch), (0.5 - pinch, 0.5 + pinch), (0.5 - pinch, 0.5 - pinch)]
-        var points: [CGPoint] = []
-        for i in 0..<4 {
-            let (a, c, b) = (tips[i], controls[i], tips[(i + 1) % 4])
-            for step in 0..<9 {
-                let t = Double(step) / 9
-                let x = (1 - t) * (1 - t) * a.0 + 2 * (1 - t) * t * c.0 + t * t * b.0
-                let y = (1 - t) * (1 - t) * a.1 + 2 * (1 - t) * t * c.1 + t * t * b.1
-                points.append(u.point(x + rng.next(-0.007, 0.007), y + rng.next(-0.007, 0.007)))
-            }
-        }
-        return smooth(points, closed: true)
     }
 
     // MARK: - Inking

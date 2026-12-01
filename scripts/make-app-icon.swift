@@ -1,6 +1,6 @@
 // Renders the app icon from BrandArt into the asset catalog.
 //
-//   swiftc -O -parse-as-library UsageBar/Helpers/BrandArt.swift scripts/make-app-icon.swift -o /tmp/make-app-icon
+//   swiftc -O -parse-as-library UsageBar/Helpers/BrandArt.swift UsageBar/Helpers/BrandLogos.swift scripts/make-app-icon.swift -o /tmp/make-app-icon
 //   /tmp/make-app-icon UsageBar/Resources/Assets.xcassets/AppIcon.appiconset [preview.png]
 //
 // With a second argument it also writes a preview sheet of the icon and every mark.

@@ -21,7 +21,8 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
   reset verification. The popover (`UsageDetailView`) observes it directly
 - `Views/Settings/`: Settings window with native toolbar tabs (`NSTabViewController`, General + one per provider),
   each a grouped `Form`; thumbnail pickers render the real menu bar icon via `MenuBarIconRenderer.overrides`
-- `Helpers/BrandArt.swift`: app icon (dark gauge) and hand-drawn provider marks, drawn in code. After changing the app icon run
+- `Helpers/BrandArt.swift`: app icon (dark gauge) and provider badges, drawn in code; the real logos live as SVG
+  path data in `Helpers/BrandLogos.swift` (Simple Icons, CC0). After changing the app icon run
   `scripts/make-app-icon.swift` (usage in its header) to regenerate `AppIcon.appiconset`
 - Strings: settings views use SwiftUI string literals; older code uses `L.xxx` accessors (`Helpers/LocalizationHelper.swift`) → `Resources/en.lproj/Localizable.strings`. English only
 - `Tests/`: SwiftPM test target, only covers pure-function files listed in `Package.swift`'s sources
