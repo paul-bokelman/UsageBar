@@ -648,8 +648,7 @@ class UserSettings: ObservableObject {
     }
 
     // MARK: - Launch at Login Management
-    // 注册/注销/状态同步都在 LaunchAtLoginManager 里，这里只保留一个转发方法，
-    // 供 ClaudeUsageMonitorApp（didBecomeActive）和设置页（onAppear）调用。
+    // LaunchAtLoginManager does the work; called on launch, on becoming active and when General appears.
 
     /// 从系统读取实际的开机启动状态并更新UI
     func syncLaunchAtLoginStatus() {

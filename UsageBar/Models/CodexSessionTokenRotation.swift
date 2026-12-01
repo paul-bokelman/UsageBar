@@ -13,8 +13,7 @@ import Foundation
 /// chatgpt.com 在**未登录**时同样会下发一个全新的匿名 `session-token` cookie。
 /// 三条刷新路径（SSR bootstrap、隐藏 WebView、session 端点）过去都只凭
 /// 「token 和原来不一样」就把它写进 Keychain，于是匿名 token 覆盖掉用户的真
-/// token，账号被永久登出——点一次「测试连接」即可复现，因为诊断的 SSR 探测
-/// 走的正是这条路径。
+/// token，账号被永久登出。
 ///
 /// 这里把「已登录」变成写回的前置条件：拿到候选值只是第一步，真正落盘要经过
 /// `authorized(by:)`，而它要求交出同一次会话解出的 accessToken。没有证明就

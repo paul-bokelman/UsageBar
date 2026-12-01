@@ -75,7 +75,10 @@ nonisolated enum BrandArt {
         static let needle = rgb(0xF4F1EC)
         static let claudeClay = rgb(0xD97757)
         static let openAIBlack = rgb(0x000000)
-        static let geminiGradient = [rgb(0x4796E3), rgb(0x9177C7), rgb(0xCA6673)]
+        static let googleBlue = rgb(0x4285F4)
+        static let googleRed = rgb(0xEA4335)
+        static let googleYellow = rgb(0xFBBC04)
+        static let googleGreen = rgb(0x34A853)
         static let green = rgb(0x4CD07A)
         static let amber = rgb(0xF5B83D)
         static let red = rgb(0xF2574A)
@@ -88,7 +91,7 @@ nonisolated enum BrandArt {
 
     // MARK: - Badges
 
-    /// White marks on each brand's color: Claude clay, OpenAI black, Gemini's gradient
+    /// White marks on each brand's color: Claude clay, OpenAI black, Gemini's four-color blend
     private static func drawBadge(_ mark: Mark, in ctx: CGContext, rect: CGRect) {
         let shape = CGPath(roundedRect: rect, cornerWidth: rect.width * 0.225, cornerHeight: rect.width * 0.225, transform: nil)
         ctx.saveGState()
@@ -107,10 +110,28 @@ nonisolated enum BrandArt {
             ctx.fill(rect)
             drawLogo(.codex, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         case .gemini:
-            fillGradient(ctx, colors: Palette.geminiGradient, from: CGPoint(x: rect.minX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.maxY))
+            drawGeminiMesh(in: ctx, rect: rect)
             drawLogo(.gemini, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         }
         ctx.restoreGState()
+    }
+
+    /// Gemini's current mark blends Google's four colors: blue across the right, red at the top,
+    /// yellow at the left and green at the bottom
+    private static func drawGeminiMesh(in ctx: CGContext, rect: CGRect) {
+        ctx.setFillColor(Palette.googleBlue)
+        ctx.fill(rect)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)
+        let blobs: [(CGColor, CGFloat, CGFloat, CGFloat)] = [
+            (Palette.googleRed, 0.32, 0.0, 0.62),
+            (Palette.googleYellow, 0.0, 0.58, 0.55),
+            (Palette.googleGreen, 0.42, 1.0, 0.6),
+        ]
+        for (color, x, y, radius) in blobs {
+            guard let gradient = CGGradient(colorsSpace: space, colors: [color, color.copy(alpha: 0)!] as CFArray, locations: [0, 1]) else { continue }
+            let center = CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+            ctx.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: rect.width * radius, options: [])
+        }
     }
 
     // MARK: - Logos

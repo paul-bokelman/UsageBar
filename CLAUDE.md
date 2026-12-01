@@ -15,8 +15,8 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
 - `Services/`: `ClaudeAPIService` (OAuth only), `CodexAPIService` (two-step auth), `GeminiAPIService` (Antigravity's quota endpoint),
   `OAuthTokenCache` (actor: token caching + refresh single-flight), `KeychainManager` (uses UserDefaults in DEBUG!),
   `*OAuth/` (PKCE + local callback server)
-- `Models/`: `UserSettings` is the settings facade; accounts/refresh policy/launch-at-login/appearance have been
-  split out into `AccountStore`/`SmartRefreshPolicy`/`LaunchAtLoginManager`/`AppearanceManager`
+- `Models/`: `UserSettings` is the settings facade; accounts/refresh policy/launch-at-login have been
+  split out into `AccountStore`/`SmartRefreshPolicy`/`LaunchAtLoginManager`
 - `Helpers/DataRefreshManager.swift`: scheduled refresh, sleep/wake pausing, Codex's three-tier token refresh chain,
   reset verification. The popover (`UsageDetailView`) observes it directly
 - `Views/Settings/`: Settings window with native toolbar tabs (`NSTabViewController`, General + one per provider),

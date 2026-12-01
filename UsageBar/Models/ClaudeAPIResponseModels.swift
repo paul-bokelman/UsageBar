@@ -87,7 +87,7 @@ nonisolated struct UsageResponse: Codable, Sendable {
     ///
     /// 判定只看实际数据，刻意不采信 `member_dashboard_available`：该字段的确切语义尚未核实，
     /// 若个人 Pro/Max 账号也返回 false（表示「不隶属组织看板」而非「没有用量数据」），
-    /// 仅凭它判断会把正常账号全部误判为不可用。该字段只用于日志与诊断报告的解释。
+    /// 仅凭它判断会把正常账号全部误判为不可用。该字段只用于日志。
     var isUsageDashboardUnavailable: Bool {
         hasNoLimitData
     }

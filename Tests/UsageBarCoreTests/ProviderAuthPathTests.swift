@@ -64,20 +64,4 @@ final class ProviderAuthPathTests: XCTestCase {
         XCTAssertEqual(ProviderAuthPath.forClaude(credential: "rt.abc"), .cookie)
     }
 
-    func testProviderDispatchMatchesTheDirectCalls() {
-        XCTAssertEqual(
-            ProviderAuthPath.of(.claude, credential: "sk-ant-ort01-abc"),
-            ProviderAuthPath.forClaude(credential: "sk-ant-ort01-abc")
-        )
-        XCTAssertEqual(
-            ProviderAuthPath.of(.codex, credential: "rt.abc"),
-            ProviderAuthPath.forCodex(credential: "rt.abc")
-        )
-    }
-
-    /// The report shows this string, so it must name the path a user recognises.
-    func testDisplayNamesAreDistinct() {
-        XCTAssertNotEqual(ProviderAuthPath.cookie.displayName, ProviderAuthPath.oauth.displayName)
-        XCTAssertEqual(ProviderAuthPath.oauth.displayName, "OAuth")
-    }
 }

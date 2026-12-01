@@ -80,21 +80,6 @@ nonisolated enum AppLog {
         store.endSession()
     }
 
-    // MARK: - Log Access
-
-    /// 日志目录（供「打开日志文件夹」按钮使用）
-    static var logDirectory: URL? { store.logDirectory }
-
-    /// 读取最近若干行日志，供诊断报告嵌入
-    /// - Parameter maxLines: 最多返回的行数
-    /// - Returns: 日志文本；无日志时返回 nil
-    static func recentLines(maxLines: Int = 200) -> String? {
-        store.recentLines(maxLines: maxLines)
-    }
-
-    /// 全部日志文件当前占用的字节数
-    static func diskUsageBytes() -> UInt64 { store.diskUsageBytes() }
-
     // MARK: - Internals
 
     private static let store = LogStore()

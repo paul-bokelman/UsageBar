@@ -20,10 +20,12 @@ All notable changes to UsageBar are documented here. The format follows
 - Minimum macOS is now 26.
 - Builds are signed with the Apple Development identity instead of ad hoc, so keychain "Always Allow" survives reinstalls.
 - Launching the app again while it runs opens Settings.
-- New artwork, drawn in code: the app icon is a glowing gauge on a dark squircle (after the system dark icon style). Claude, Codex and Gemini use their real logos (Claude's spark, OpenAI's knot for Codex, Gemini's sparkle) in white on each brand's color, plus bare glyphs for the monochrome menu bar.
+- New artwork, drawn in code: the app icon is a glowing gauge on a dark squircle (after the system dark icon style). Claude, Codex and Gemini use their real logos (Claude's spark, OpenAI's knot for Codex, Gemini's sparkle) in white on each brand's color, plus bare glyphs for the monochrome menu bar. Gemini's badge blends Google's four colors, as its current mark does.
+- Settings names per-model weekly limits after the model Claude reports (e.g. "Fable Weekly") instead of a fixed "Opus Weekly".
 - The popover's ••• menu is now a gear that opens Settings. Quit moved to General. The right-click menu, its account switchers and the status-page links are gone; accounts switch in each provider's tab.
 
 ### Removed
+- Dead code left from the diagnostics report: unused redaction helpers, log accessors, `ProviderAuthPath.displayName`/`of`, onboarding notifications; stale comments about custom display mode and diagnostics. Upstream's product philosophy doc (Claude + Codex only) moved to `docs/archive/`.
 - The app appearance override (light/dark) and the 12/24-hour override; both follow the system.
 - Update checking (Sparkle), the About page, the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
 - Every language but English, and the localization tooling.

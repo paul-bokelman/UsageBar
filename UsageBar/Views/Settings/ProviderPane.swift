@@ -93,7 +93,7 @@ struct ProviderPane: View {
         Toggle(isOn: Binding(get: { settings.isLimitShown(type) }, set: { settings.setLimit(type, shown: $0) })) {
             HStack(spacing: 10) {
                 LimitGlyph(type: type, percentage: percentage(type), size: 20)
-                Text(type.shortName)
+                Text(type.shortName(in: data.usageData))
                 Spacer()
                 Text(percentage(type).map { "\(Int($0.rounded()))%" } ?? "–")
                     .monospacedDigit()

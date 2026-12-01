@@ -217,7 +217,7 @@ enum DetailPopoverText {
 
 // MARK: - Provider Divider
 
-/// 双 Provider 主窗口中央的柔和竖线，视觉与设置页标签分隔线一致
+/// Soft vertical rule between providers in the popover
 struct ProviderDivider: View {
     let height: CGFloat
 
@@ -304,8 +304,8 @@ struct UnifiedLimitRow: View {
         case .sevenDay, .codexSecondary, .geminiWeekly:
             return L.DetailRow.sevenDay
         case .opusWeekly:
-            // Claude 5 时代：此槽位可能承载来自 limits 数组的具体模型每周限制（如 Fable）。
-            // 有真实模型名则优先展示，否则回退到默认的 “Opus Weekly” 文案。
+            // Holds the first per-model weekly limit Claude reports (e.g. Fable), named by the API;
+            // only the old seven_day_opus field has no name and falls back to "Opus".
             return data?.opusModelName ?? L.DetailRow.opusWeekly
         case .sonnetWeekly:
             return data?.sonnetModelName ?? L.DetailRow.sonnetWeekly

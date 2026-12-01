@@ -140,7 +140,7 @@ class CodexAPIService {
 
     /// 判断账户凭据是否为 OAuth refresh_token
     ///
-    /// 判定规则收在 `ProviderAuthPath`，诊断层与此共用同一处，避免两边脱钩
+    /// The rule lives in `ProviderAuthPath`
     static func isOAuthRefreshToken(_ credential: String) -> Bool {
         ProviderAuthPath.forCodex(credential: credential) == .oauth
     }

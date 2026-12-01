@@ -84,12 +84,22 @@ extension LimitType {
         switch self {
         case .fiveHour, .codexPrimary, .geminiFiveHour: "5-Hour"
         case .sevenDay, .codexSecondary, .geminiWeekly: "Weekly"
-        case .opusWeekly: "Opus Weekly"
+        case .opusWeekly: "Opus Weekly"  // only when Claude reports the old per-model fields
         case .sonnetWeekly: "Sonnet Weekly"
         case .extraUsage: "Extra Usage"
         case .codexExtraUsage: "Credits"
         case .antigravityThirdPartyFiveHour: "Claude & GPT 5-Hour"
         case .antigravityThirdPartyWeekly: "Claude & GPT Weekly"
+        }
+    }
+
+    /// Pane name for a Claude data set: per-model weekly limits use the model Claude names
+    /// (e.g. "Fable Weekly"), falling back to the old fixed Opus/Sonnet slots
+    func shortName(in usage: UsageData?) -> String {
+        switch self {
+        case .opusWeekly: usage?.opusModelName.map { "\($0) Weekly" } ?? shortName
+        case .sonnetWeekly: usage?.sonnetModelName.map { "\($0) Weekly" } ?? shortName
+        default: shortName
         }
     }
 

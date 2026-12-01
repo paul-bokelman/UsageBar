@@ -57,8 +57,8 @@ class MenuBarIconRenderer {
 
     /// 算出某个指标这一帧该画成什么样。
     ///
-    /// 占位图标（自定义模式下无数据时画的 0% 空壳）不参与口径翻转，也不参与动画：
-    /// 翻转会把「拿不到数据」显示成「100 可用」，比空壳更容易骗到人。
+    /// The no-data placeholder (an empty 0% shell) never flips to remaining or animates:
+    /// flipped, "no data" would read as "100% left".
     private func displayState(usedPercentage: Double, isPlaceholder: Bool = false) -> UsageDisplayMode.State {
         guard !isPlaceholder else {
             return UsageDisplayMode.state(usedPercentage: usedPercentage, showRemainingMode: false)

@@ -42,7 +42,7 @@ class ClaudeAPIService {
     // MARK: - Claude OAuth Support
 
     /// 判断凭据是否为 Claude OAuth refresh_token（以 "sk-ant-ort01-" 开头）
-    /// 判定规则收在 `ProviderAuthPath`，诊断层与此共用同一处，避免两边脱钩
+    /// The rule lives in `ProviderAuthPath`
     static func isOAuthRefreshToken(_ credential: String) -> Bool {
         ProviderAuthPath.forClaude(credential: credential) == .oauth
     }

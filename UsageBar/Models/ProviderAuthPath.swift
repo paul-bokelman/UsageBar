@@ -12,13 +12,7 @@ import Foundation
 ///
 /// 一个账号的凭据形态决定了它该走哪条链路：cookie 账号用 sessionKey /
 /// session-token 发 Cookie，OAuth 账号用 refresh_token 换 access_token。
-/// 判定规则只有这一处，服务层和诊断层都必须问它。
-///
-/// 之所以要收口：诊断层曾自己假设「Claude 一定走 cookie、Codex 一定走
-/// session-token」，于是把 OAuth 账号的 refresh_token 当 Cookie 发出去，
-/// 稳定拿到 403 / 空 session，再据此报「凭据已过期，请重新登录」——而那些账号
-/// 一直在正常刷新。服务层的分流是对的，诊断层复制了一份并且复制错了，
-/// 这种脱钩只能靠共用同一个判定来根治。
+/// The services ask this one place, so every code path splits credentials the same way.
 nonisolated enum ProviderAuthPath: String, Equatable, Sendable {
 
     /// 浏览器 Cookie 凭据：Claude 的 sessionKey、Codex 的 next-auth session-token
@@ -46,21 +40,4 @@ nonisolated enum ProviderAuthPath: String, Equatable, Sendable {
         credential.hasPrefix(codexOAuthPrefix) ? .oauth : .cookie
     }
 
-    /// 指定 provider 的凭据对应的认证路径
-    static func of(_ provider: ProviderType, credential: String) -> ProviderAuthPath {
-        switch provider {
-        case .claude: return forClaude(credential: credential)
-        case .codex:  return forCodex(credential: credential)
-        // Gemini always rides on the Google web session held by UsageBar's WebKit store
-        case .gemini: return .cookie
-        }
-    }
-
-    /// 报告与诊断里展示的名称
-    var displayName: String {
-        switch self {
-        case .cookie: return "Browser cookie"
-        case .oauth:  return "OAuth"
-        }
-    }
 }

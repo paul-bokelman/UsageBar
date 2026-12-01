@@ -218,9 +218,8 @@ struct PaceGraphView: View {
 
 extension PaceGraphView {
     /// Claude 限制
-    /// - Note: 额外用量是消费上限，没有重置窗口，不放在节奏图上；
-    ///   与圆环一致，自定义模式下缺失的 5h / 7d 以 0% 占位；
-    ///   与限制行一致，智能模式下第三个及以后的模型按圆角方 / 斜切方轮换补齐
+    /// - Note: Extra usage is a spending cap with no reset window, so it stays off the pace graph.
+    ///   As in the limit rows, models after the first two follow in Claude's order, alternating shapes
     init(
         usageData: UsageData?,
         activeDisplayTypes: [LimitType],

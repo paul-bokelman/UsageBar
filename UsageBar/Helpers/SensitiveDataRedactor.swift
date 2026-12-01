@@ -21,73 +21,6 @@ nonisolated final class SensitiveDataRedactor {
 
     // MARK: - Public Methods
 
-    /// 脱敏 Organization ID
-    /// - Parameter id: 原始 Organization ID
-    /// - Returns: 脱敏后的字符串
-    /// - Note: 对于短于8位的ID，全部替换为星号；否则保留前4位和后4位
-    /// - Example: "12345678-1234-1234-1234-123456789012" -> "1234...9012"
-    static func redactOrganizationId(_ id: String) -> String {
-        guard id.count > 8 else {
-            return String(repeating: "*", count: id.count)
-        }
-        let prefix = id.prefix(4)
-        let suffix = id.suffix(4)
-        return "\(prefix)...\(suffix)"
-    }
-
-    /// Redacts an email address, keeping the first character and the domain.
-    /// - Example: "someone@example.com" -> "s***@example.com"
-    static func redactEmail(_ email: String) -> String {
-        guard let at = email.firstIndex(of: "@"), at > email.startIndex else {
-            return String(repeating: "*", count: email.count)
-        }
-        return "\(email[email.startIndex])***\(email[at...])"
-    }
-
-    /// 脱敏 Session Key
-    /// - Parameter key: 原始 Session Key
-    /// - Returns: 脱敏后的字符串
-    /// - Note: 对于 sk-ant- 开头的 key，保留前缀并显示长度；其他情况返回 "***"
-    /// - Example: "sk-ant-sid...XXXXX" -> "sk-ant-***...*** (128 chars)"
-    static func redactSessionKey(_ key: String) -> String {
-        guard key.count > 20 else {
-            return "***"
-        }
-
-        // 保留前缀 "sk-ant-"
-        if key.hasPrefix("sk-ant-") {
-            return "sk-ant-***...*** (\(key.count) chars)"
-        }
-
-        // 其他格式的 key
-        return "***...*** (\(key.count) chars)"
-    }
-
-    /// 脱敏 Codex Session Token（JWE 长串）
-    /// - Parameter token: __Secure-next-auth.session-token 的值
-    /// - Returns: 脱敏后的字符串，保留前8位和后4位
-    static func redactCodexSessionToken(_ token: String) -> String {
-        guard token.count > 12 else {
-            return String(repeating: "*", count: token.count)
-        }
-        return "\(token.prefix(8))...\(token.suffix(4)) (\(token.count) chars)"
-    }
-
-    /// 脱敏 JWT Access Token（三段式 header.payload.signature）
-    /// - Parameter token: Bearer accessToken 字符串
-    /// - Returns: 脱敏后的字符串，每段只保留前6字符
-    static func redactAccessToken(_ token: String) -> String {
-        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3 else {
-            guard token.count > 12 else { return "***" }
-            return "\(token.prefix(8))...\(token.suffix(4)) (\(token.count) chars)"
-        }
-        let h = String(parts[0].prefix(6))
-        let p = String(parts[1].prefix(6))
-        let s = String(parts[2].prefix(6))
-        return "\(h)...\(p)...\(s)... (\(token.count) chars)"
-    }
-
     /// 脱敏文本中的敏感信息
     /// 使用正则表达式查找并替换文本中的 Organization ID 和 Session Key
     /// - Parameter text: 包含敏感信息的原始文本
@@ -185,14 +118,4 @@ nonisolated final class SensitiveDataRedactor {
         redactTokens(redactText(message))
     }
 
-    /// 脱敏诊断报告里要展示的响应体片段
-    ///
-    /// 诊断报告是给用户导出到 GitHub Issue 的，响应体必须先过一遍脱敏。
-    /// - Parameters:
-    ///   - text: 原始响应体
-    ///   - maxLength: 截断长度，默认 500 字符，与报告里的说明一致
-    /// - Returns: 脱敏并截断后的片段
-    static func redactBodyPreview(_ text: String, maxLength: Int = 500) -> String {
-        String(redactLogMessage(text).prefix(maxLength))
-    }
 }

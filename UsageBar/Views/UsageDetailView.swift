@@ -364,10 +364,9 @@ struct UsageDetailView: View {
                                     showRemainingMode: showRemainingMode
                                 )
                             }
-                            // 前两个模型走上面的 opus / sonnet 槽位；第三个及以后的模型
-                            // （如同时出现 Fable + Opus + Sonnet）在此按 Claude API 顺序补齐，
-                            // 形状在圆角方 / 斜切方之间轮换，标签用 API 返回的模型名。
-                            // 仅智能模式展开全部；自定义模式尊重用户勾选的固定槽位。
+                            // The first two models use the slots above; any further ones (e.g. Fable +
+                            // Opus + Sonnet) follow in Claude's order, alternating the two shapes and
+                            // labeled with the model name Claude reports. Shown with either slot.
                             if activeDisplayTypes.contains(.opusWeekly) || activeDisplayTypes.contains(.sonnetWeekly) {
                                 let overflow = Array(data.weeklyModels.enumerated()).dropFirst(2)
                                 ForEach(overflow, id: \.offset) { entry in
