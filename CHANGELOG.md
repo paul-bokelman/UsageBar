@@ -6,7 +6,15 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+First public release.
+
 ### Added
+- **Updates through Sparkle 2.** Daily background checks against `appcast.xml` on main (EdDSA-signed, `SUPublicEDKey` in Info.plist); sandboxed install through Sparkle's Installer XPC service (`SUEnableInstallerLauncherService` plus the `-spks`/`-spki` mach-lookup exceptions). Scheduled finds use gentle reminders: no window over other apps, a dot on the popover's gear that opens About instead. `AppUpdater` wraps the controller for SwiftUI.
+- **About tab** in Settings: app icon and version, update status with Check Now / Install Update, automatic check and install switches, links (GitHub, release notes, issues) and credits.
+- **Public distribution.** `scripts/release.sh` builds with Developer ID (Wool Social LLC, 5SC3H4C82Q), hardened runtime and no `get-task-allow`, notarizes and staples the app and the DMG, signs the DMG for Sparkle, and with `--publish` tags, creates the GitHub release and updates the appcast. `scripts/make-dmg.sh` builds the drag-to-Applications DMG. `scripts/bump-version.sh` starts a version: `MARKETING_VERSION`, this changelog and `docs/release-notes/<version>.md` (user-facing notes shown by Sparkle and GitHub).
+- Demo mode for Debug builds (`-demo`, `-demoPopover`): fixed sample data for all three providers, no network. `scripts/render-screenshots.sh` and `scripts/compose-readme-images.sh` regenerate the README images from it.
 - **Google Gemini provider, backed by Antigravity.** Reads `aicode.googleapis.com/v1alpha/remote:getUserQuotaSummary`, the quota Antigravity shows: Gemini models (5-hour and weekly) and Claude/GPT models (5-hour and weekly). UsageBar reuses the Google sign-in Antigravity stores in the login keychain (service `gemini`, account `antigravity`); since Antigravity rarely writes refreshed tokens back, UsageBar refreshes the access token itself with Antigravity's installed-app OAuth client, discovered at runtime from the installed Antigravity binary rather than shipped. Google doesn't rotate these refresh tokens, so Antigravity stays signed in. Gemini connects automatically on launch when Antigravity is signed in; removing the account stops that until it is connected again from Settings.
 - Gemini gets its own warm palette (rose 5-hour ring, amber dashed weekly ring), a code-drawn sparkle brand mark, a popover column and pace graph support. Antigravity's Claude/GPT limits use a lime palette and appear in smart mode once they have been used, or in custom mode when selected.
 - An earlier approach (embedded Google sign-in plus a hidden gemini.google.com/usage page) was dropped before release: Google's sign-in was unreliable in an embedded browser.
@@ -27,10 +35,10 @@ All notable changes to UsageBar are documented here. The format follows
 ### Removed
 - Dead code left from the diagnostics report: unused redaction helpers, log accessors, `ProviderAuthPath.displayName`/`of`, onboarding notifications; stale comments about custom display mode and diagnostics. Upstream's product philosophy doc (Claude + Codex only) moved to `docs/archive/`.
 - The app appearance override (light/dark) and the 12/24-hour override; both follow the system.
-- Update checking (Sparkle), the About page, the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
+- Usage4Claude's update checker and About page (rebuilt, see Added), the Welcome/onboarding window, the Diagnostics tool, notifications, the debug-mode panel, and the Codex reset forecast (it polled the third-party codex-reset.com).
 - Every language but English, and the localization tooling.
 - Claude session-cookie sign-in (manual sessionKey entry and the embedded claude.ai login). Claude is OAuth-only; leftover cookie accounts are dropped on launch.
-- Release scripts, CI, docs screenshots and the screenshot skill. `scripts/install.sh` builds and installs locally.
+- Usage4Claude's release scripts, CI, docs screenshots and the screenshot skill.
 
 ### Performance
 - The menu bar no longer wakes every second: the popover's 1 Hz refresh timer (which kept running after the popover closed) is gone, and the popover observes the refresh manager directly instead of 14 bindings over mirrored copies.

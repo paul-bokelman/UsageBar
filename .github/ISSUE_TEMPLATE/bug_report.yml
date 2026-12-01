@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in UsageBar doesn't work or shows the wrong numbers
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please don't include tokens, session keys or account emails.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. Screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider
+      multiple: true
+      options: [Claude, Codex, Gemini, Not provider-specific]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: UsageBar version
+      description: Settings › About
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: How often it happens, whether a restart or signing in again fixes it, etc.

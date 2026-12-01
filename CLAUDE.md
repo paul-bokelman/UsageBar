@@ -8,18 +8,20 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
 - Unit tests: `swift test` (SwiftPM only tests pure functions, runs in seconds; `Package.swift` uses a sources allowlist — newly extracted pure-function files must be added manually before they're testable)
 - Full build: `xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Debug` (`.xcodeproj` is the authoritative build; SwiftPM exists only for testing)
 - Install: `scripts/install.sh` (Release build → /Applications, restarts the app)
+- Release: `scripts/bump-version.sh patch|minor|major`, write `docs/release-notes/<version>.md`, commit, `scripts/release.sh --publish`
+  (Developer ID sign + notarize + DMG + GitHub release + `appcast.xml`). README images: `scripts/render-screenshots.sh` then `scripts/compose-readme-images.sh`
 
 ## Architecture Map
 
-- `App/`: entry point, `MenuBarManager` (coordinates UI and data), icon rendering (`MenuBarIconRenderer`/`ShapeIconRenderer`)
-- `Services/`: `ClaudeAPIService` (OAuth only), `CodexAPIService` (two-step auth), `GeminiAPIService` (Antigravity's quota endpoint),
+- `App/`: entry point, `DemoMode` (DEBUG sample data for screenshots), `MenuBarManager` (coordinates UI and data), icon rendering (`MenuBarIconRenderer`/`ShapeIconRenderer`)
+- `Services/`: `AppUpdater` (Sparkle), `ClaudeAPIService` (OAuth only), `CodexAPIService` (two-step auth), `GeminiAPIService` (Antigravity's quota endpoint),
   `OAuthTokenCache` (actor: token caching + refresh single-flight), `KeychainManager` (uses UserDefaults in DEBUG!),
   `*OAuth/` (PKCE + local callback server)
 - `Models/`: `UserSettings` is the settings facade; accounts/refresh policy/launch-at-login have been
   split out into `AccountStore`/`SmartRefreshPolicy`/`LaunchAtLoginManager`
 - `Helpers/DataRefreshManager.swift`: scheduled refresh, sleep/wake pausing, Codex's three-tier token refresh chain,
   reset verification. The popover (`UsageDetailView`) observes it directly
-- `Views/Settings/`: Settings window with native toolbar tabs (`NSTabViewController`, General + one per provider),
+- `Views/Settings/`: Settings window with native toolbar tabs (`NSTabViewController`, General + one per provider + About),
   each a grouped `Form`; thumbnail pickers render the real menu bar icon via `MenuBarIconRenderer.overrides`
 - `Helpers/BrandArt.swift`: app icon (dark gauge) and provider badges, drawn in code; the real logos live as SVG
   path data in `Helpers/BrandLogos.swift` (Simple Icons, CC0). After changing the app icon run
@@ -29,15 +31,17 @@ UsageBar was cut from Usage4Claude (MIT) on 2026-11-30 and is developed independ
 
 ## Key Conventions
 
-- Commits: English, no emoji, no Co-Authored-By — see `docs/COMMIT_MESSAGE_GUIDELINES.md`
-- `CHANGELOG.md` is the technical record. No updater, no release pipeline: personal build, installed locally
+- Commits: English, imperative, no type prefix, no emoji, no Co-Authored-By — see `CONTRIBUTING.md`
+- `CHANGELOG.md` is the technical record; `docs/release-notes/` holds the user-facing notes per version
+- Versions are semver in `MARKETING_VERSION` (single source; `CFBundleVersion` follows it). Updates ship through Sparkle:
+  `appcast.xml` on main is the live feed, so only `release.sh --publish` should write it
 - Service-layer public completions must always be called back on the main thread
 - `Config/Info.plist` is a static file — edit it directly to change keys
 - Outdated docs go into `docs/archive/`, not left in the `docs/` root
 
 ## Known Pitfalls
 
-- Signing must stay on the stable "Apple Development" identity (team 5N46YECWA3). Ad-hoc signing makes the
+- Local builds must stay on the stable "Apple Development" identity (team 5N46YECWA3); public releases sign with Developer ID (team 5SC3H4C82Q) in `release.sh` only. Ad-hoc signing makes the
   designated requirement a per-build cdhash, so every reinstall re-prompts for each keychain item
 
 - SwiftUI Canvas's clockwise semantics are the opposite of NSBezierPath's (y-axis points down) — see `docs/SWIFTUI_CANVAS_PATH_DRAWING_GUIDE.md`
