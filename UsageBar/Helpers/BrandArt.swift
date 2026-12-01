@@ -74,7 +74,8 @@ nonisolated enum BrandArt {
         static let slateBottom = rgb(0x17171A)
         static let needle = rgb(0xF4F1EC)
         static let claudeClay = rgb(0xD97757)
-        static let openAIBlack = rgb(0x000000)
+        /// OpenAI's brand purple (#412991), lifted at the top left for depth
+        static let openAIPurple = [rgb(0x6A4BD8), rgb(0x412991)]
         static let googleBlue = rgb(0x4285F4)
         static let googleRed = rgb(0xEA4335)
         static let googleYellow = rgb(0xFBBC04)
@@ -91,7 +92,7 @@ nonisolated enum BrandArt {
 
     // MARK: - Badges
 
-    /// White marks on each brand's color: Claude clay, OpenAI black, Gemini's four-color blend
+    /// White marks on each brand's color: Claude clay, OpenAI purple, Gemini's four-color blend
     private static func drawBadge(_ mark: Mark, in ctx: CGContext, rect: CGRect) {
         let shape = CGPath(roundedRect: rect, cornerWidth: rect.width * 0.225, cornerHeight: rect.width * 0.225, transform: nil)
         ctx.saveGState()
@@ -106,8 +107,7 @@ nonisolated enum BrandArt {
             ctx.fill(rect)
             drawLogo(.claude, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         case .codex:
-            ctx.setFillColor(Palette.openAIBlack)
-            ctx.fill(rect)
+            fillGradient(ctx, colors: Palette.openAIPurple, from: CGPoint(x: rect.minX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.maxY))
             drawLogo(.codex, in: ctx, rect: logo, ink: .color(CGColor(gray: 1, alpha: 1)))
         case .gemini:
             drawGeminiMesh(in: ctx, rect: rect)

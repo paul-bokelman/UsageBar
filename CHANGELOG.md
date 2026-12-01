@@ -20,7 +20,7 @@ All notable changes to UsageBar are documented here. The format follows
 - Minimum macOS is now 26.
 - Builds are signed with the Apple Development identity instead of ad hoc, so keychain "Always Allow" survives reinstalls.
 - Launching the app again while it runs opens Settings.
-- New artwork, drawn in code: the app icon is a glowing gauge on a dark squircle (after the system dark icon style). Claude, Codex and Gemini use their real logos (Claude's spark, OpenAI's knot for Codex, Gemini's sparkle) in white on each brand's color, plus bare glyphs for the monochrome menu bar. Gemini's badge blends Google's four colors, as its current mark does.
+- New artwork, drawn in code: the app icon is a glowing gauge on a dark squircle (after the system dark icon style). Claude, Codex and Gemini use their real logos (Claude's spark, OpenAI's knot for Codex, on OpenAI purple, Gemini's sparkle) in white on each brand's color, plus bare glyphs for the monochrome menu bar. Gemini's badge blends Google's four colors, as its current mark does.
 - Settings names per-model weekly limits after the model Claude reports (e.g. "Fable Weekly") instead of a fixed "Opus Weekly".
 - The popover's ••• menu is now a gear that opens Settings. Quit moved to General. The right-click menu, its account switchers and the status-page links are gone; accounts switch in each provider's tab.
 
