@@ -47,6 +47,19 @@ xcodebuild build -project UsageBar.xcodeproj -scheme UsageBar -configuration Rel
   ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS="--timestamp"
 app="$out/UsageBar.app"
 ditto "$derived/Build/Products/Release/UsageBar.app" "$app"
+
+# Sparkle's helpers keep Sparkle's own signature through `xcodebuild build`; notarization needs
+# them signed with our Developer ID and a timestamp, innermost first, then the app again with
+# its (already expanded) entitlements
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+sign() { codesign --force --sign "$identity" --options runtime --timestamp "$@"; }
+sign "$sparkle/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
+sign "$sparkle/Autoupdate"
+sign "$sparkle/Updater.app"
+sign "$app/Contents/Frameworks/Sparkle.framework"
+codesign -d --entitlements - --xml "$app" > "$out/entitlements.plist" 2>/dev/null
+sign --entitlements "$out/entitlements.plist" "$app"
 codesign --verify --deep --strict "$app"
 
 notarize() { # notarize <file>: submit, wait, print Apple's log and stop on rejection
