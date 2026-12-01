@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- DMG window background, 640x400 points. Rendered at 1x and 2x by scripts/make-dmg.sh.
+     Icon centers must match settings.py: app (170, 200), Applications (470, 200), 128pt icons.
+     Finder draws icon labels in black over a background picture (there's no .DS_Store setting for
+     label color), so each label sits on a soft light pill. Keep the bottom ~30pt free: Finder may
+     draw its status bar over it. -->
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 640px; height: 400px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(60% 80% at 8% 10%, rgba(217,119,87,.50), transparent 70%),
+      radial-gradient(55% 75% at 95% 20%, rgba(113,88,226,.50), transparent 70%),
+      radial-gradient(70% 70% at 55% 115%, rgba(66,133,244,.45), transparent 70%),
+      #0d0d14;
+  }
+  /* Label pills: centered on each icon's x, on the label baseline band (y ≈ 284) */
+  .pill {
+    position: absolute; top: 273px; height: 22px; border-radius: 11px;
+    background: rgba(255,255,255,.82);
+    box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 4px 14px rgba(0,0,0,.25);
+  }
+  .pill.app { left: 125px; width: 90px; }
+  .pill.apps { left: 418px; width: 104px; }
+  .note {
+    position: absolute; left: 262px; top: 222px; width: 116px; text-align: center;
+    font-family: "Bradley Hand", "Noteworthy", "Marker Felt", cursive; font-weight: 700;
+    font-size: 17px; line-height: 1.05; color: rgba(255,236,214,.88); transform: rotate(-5deg);
+  }
+  svg { position: absolute; left: 0; top: 0; }
+</style>
+<div class="pill app"></div>
+<div class="pill apps"></div>
+
+<!-- Hand-sketched arrow: a wobbly arc from the app to Applications with a loose open head.
+     Two slightly offset strokes plus a displacement filter give it a marker-on-paper feel. -->
+<svg width="640" height="400" viewBox="0 0 640 400">
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g filter="url(#rough)" stroke="rgba(255,236,214,.92)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- shaft: rises off the app icon, arcs over the gap, drops toward the folder -->
+    <path d="M 248 168 C 268 128, 300 112, 324 113 C 350 114, 374 128, 392 158" stroke-width="3.4"/>
+    <path d="M 250 166 C 271 129, 302 115, 325 116 C 349 117, 372 131, 389 157" stroke-width="1.6" opacity=".55"/>
+    <!-- open arrowhead, drawn as two quick separate strokes -->
+    <path d="M 392 159 L 397 135" stroke-width="3.2"/>
+    <path d="M 393 160 L 372 150" stroke-width="3.2"/>
+  </g>
+</svg>
+<div class="note">drag to<br>install</div>

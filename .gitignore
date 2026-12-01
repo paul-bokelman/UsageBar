@@ -14,6 +14,11 @@
 *.xcodeproj/*
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+*.xcodeproj/project.xcworkspace/*
+!*.xcodeproj/project.xcworkspace/xcshareddata/
+*.xcodeproj/project.xcworkspace/xcshareddata/*
+!*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 !*.xcworkspace/contents.xcworkspacedata
 *.xcworkspace/*
 !*.xcworkspace/xcshareddata/
@@ -30,7 +35,7 @@ DerivedData/
 .build/
 Packages/
 Package.pins
-Package.resolved
+/Package.resolved
 
 # CocoaPods
 Pods/
