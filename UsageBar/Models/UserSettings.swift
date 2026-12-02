@@ -312,7 +312,12 @@ class UserSettings: ObservableObject {
     /// Preferences per provider, stored as JSON keyed by provider raw value
     @Published private(set) var providerPreferences: [ProviderType: ProviderPreferences] {
         didSet {
+            #if DEBUG
+            // Demo mode shares the real app's defaults; its sample looks must never be saved
+            if !DemoMode.isActive { Self.save(providerPreferences, to: defaults) }
+            #else
             Self.save(providerPreferences, to: defaults)
+            #endif
             // Flipping used/remaining animates the menu bar icon instead of redrawing it at once
             // (see MenuBarUI.animateRemainingModeTransition), so it gets its own notification
             for provider in ProviderType.allCases {
@@ -331,7 +336,9 @@ class UserSettings: ObservableObject {
 
     private static func save(_ preferences: [ProviderType: ProviderPreferences], to defaults: UserDefaults) {
         let byRawValue = Dictionary(uniqueKeysWithValues: preferences.map { ($0.key.rawValue, $0.value) })
-        if let encoded = try? JSONEncoder().encode(byRawValue) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let encoded = try? encoder.encode(byRawValue) {
             defaults.set(encoded, forKey: providerPreferencesKey)
         }
     }
@@ -513,21 +520,15 @@ class UserSettings: ObservableObject {
             defaults.removeObject(forKey: key)
         }
         Self.save(preferences, to: defaults)
-        self.providerPreferences = preferences
 
-        // 开机启动状态的加载已搬进 LaunchAtLoginManager.init()
-
-        // 账户加载/迁移、开机启动注册状态、外观应用与系统主题监听都已分别搬进
-        // AccountStore / LaunchAtLoginManager 各自的 init()；
-        // 这里只需转发它们的 objectWillChange，让 @ObservedObject var settings =
-        // UserSettings.shared 的 SwiftUI 视图在这些子对象变化时也能收到刷新。
         #if DEBUG
-        // Screenshots (scripts/render-screenshots.sh) set every provider's look from the command line;
-        // assigning in init skips didSet, so nothing is saved
+        // Screenshots (scripts/render-screenshots.sh) set every provider's look from the command line.
+        // Applied before the first assignment below: once a @Published property holds a value, later
+        // assignments run didSet even inside init, which would save these over the real preferences
         if DemoMode.isActive {
             let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
             for provider in ProviderType.allCases {
-                var look = providerPreferences[provider] ?? ProviderPreferences()
+                var look = preferences[provider] ?? ProviderPreferences()
                 if let raw = arguments["iconStyleMode"] as? String, let style = IconStyleMode(rawValue: raw) { look.style = style }
                 if let raw = arguments["iconDisplayMode"] as? String, let content = IconDisplayMode(rawValue: raw) { look.content = content }
                 if let raw = arguments["iconRingLayout"] as? String, let layout = RingLayout(rawValue: raw) { look.ringLayout = layout }
@@ -536,10 +537,18 @@ class UserSettings: ObservableObject {
                 if arguments["showRemainingMode"] != nil { look.showsRemaining = defaults.bool(forKey: "showRemainingMode") }
                 if arguments["popoverShowsAllLimits"] != nil { look.popoverShowsAllLimits = defaults.bool(forKey: "popoverShowsAllLimits") }
                 if let raw = arguments["iconPalette"] as? String, let palette = LimitPalette(rawValue: raw) { look.palette = palette }
-                providerPreferences[provider] = look
+                preferences[provider] = look
             }
         }
         #endif
+        self.providerPreferences = preferences
+
+        // 开机启动状态的加载已搬进 LaunchAtLoginManager.init()
+
+        // 账户加载/迁移、开机启动注册状态、外观应用与系统主题监听都已分别搬进
+        // AccountStore / LaunchAtLoginManager 各自的 init()；
+        // 这里只需转发它们的 objectWillChange，让 @ObservedObject var settings =
+        // UserSettings.shared 的 SwiftUI 视图在这些子对象变化时也能收到刷新。
 
         for publisher in [accountStore.objectWillChange, launchAtLoginManager.objectWillChange] {
             publisher
