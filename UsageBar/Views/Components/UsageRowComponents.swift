@@ -318,6 +318,9 @@ struct UnifiedLimitRow: View {
     }
 
     private var iconColor: Color {
+        if type != .codexExtraUsage, let themed = UsageColorScheme.paletteColorSwiftUI(type, percentage: 0, opacity: 1) {
+            return themed
+        }
         switch type {
         case .fiveHour:
             return .green
@@ -343,7 +346,7 @@ struct UnifiedLimitRow: View {
         case .geminiWeekly:
             return UsageColorScheme.geminiWeeklyColorSwiftUI(0, opacity: 1)
         case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly:
-            return UsageColorScheme.antigravityThirdPartyColorSwiftUI(0, opacity: 1)
+            return UsageColorScheme.antigravityThirdPartyColorSwiftUI(0, opacity: 1, weekly: type == .antigravityThirdPartyWeekly)
         }
     }
 

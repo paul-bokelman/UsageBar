@@ -23,23 +23,7 @@ struct GeneralPane: View {
                     .listRowInsets(EdgeInsets())
             }
 
-            Section("Menu Bar") {
-                LabeledContent("Style") {
-                    ThumbnailPicker(selection: $settings.iconStyleMode, options: IconStyleMode.allCases, title: \.shortName) { style in
-                        MenuBarIconImage(data: data, overrides: .init(style: style, size: .large), singleProvider: true, button: button)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(menuBarBackdrop)
-                            .clipShape(.rect(cornerRadius: 8))
-                    }
-                }
-                LabeledContent("Show") {
-                    ThumbnailPicker(selection: $settings.iconDisplayMode, options: [.percentageOnly, .both, .iconOnly], title: \.shortName) { content in
-                        MenuBarIconImage(data: data, overrides: .init(content: content, size: .large), singleProvider: true, button: button)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(menuBarBackdrop)
-                            .clipShape(.rect(cornerRadius: 8))
-                    }
-                }
+            Section {
                 LabeledContent("Size") {
                     Slider(value: iconSizeStep, in: 0...Double(MenuBarIconSize.allCases.count - 1), step: 1) {
                         Text("Size")
@@ -51,28 +35,11 @@ struct GeneralPane: View {
                     .labelsHidden()
                     .frame(width: 232)
                 }
-            }
-
-            Section("Popover") {
-                LabeledContent("Graph") {
-                    ThumbnailPicker(selection: $settings.graphDisplayType, options: GraphDisplayType.allCases, title: \.shortName) { type in
-                        GraphThumbnail(type: type)
-                    }
-                }
-                if settings.graphDisplayType == .pace {
-                    Toggle(isOn: $settings.paceGraphWeekdaysOnly) {
-                        Text("Weekdays only")
-                        Text("Weekends don't count toward weekly pace")
-                    }
-                }
-                Toggle(isOn: $settings.showRemainingMode) {
-                    Text("Show remaining")
-                    Text("Fill with what's left, not what's used")
-                }
-                Toggle(isOn: $settings.popoverShowsAllLimits) {
-                    Text("Include hidden limits")
-                    Text("List limits even when they're off in the menu bar")
-                }
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text("Style, colors and the popover's graph are set per provider, in its own tab.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -113,7 +80,6 @@ struct GeneralPane: View {
             .listRowBackground(Color.clear)
         }
         .formStyle(.grouped)
-        .animation(.default, value: settings.graphDisplayType)
         .onAppear { settings.syncLaunchAtLoginStatus() }
         .onReceive(NotificationCenter.default.publisher(for: .launchAtLoginError).receive(on: DispatchQueue.main)) { note in
             launchError = (note.userInfo?["error"] as? Error)?.localizedDescription ?? "Unknown error"
@@ -128,13 +94,6 @@ struct GeneralPane: View {
         } message: {
             Text("Accounts stay signed in.")
         }
-    }
-
-    /// Thumbnails sit on the same tint as the preview's menu bar so colors read the same
-    private var menuBarBackdrop: Color {
-        UsageColorScheme.isDarkMode(for: button)
-            ? Color(red: 0.16, green: 0.16, blue: 0.30)
-            : Color(red: 0.78, green: 0.80, blue: 1.0)
     }
 
     private var iconSizeStep: Binding<Double> {
@@ -168,6 +127,16 @@ extension IconStyleMode {
         case .colorTranslucent: "Color"
         case .colorWithBackground: "Tinted"
         case .monochrome: "Mono"
+        }
+    }
+}
+
+extension RingLayout {
+    var shortName: String {
+        switch self {
+        case .separate: "Separate"
+        case .concentric: "Two Rings"
+        case .ringAndPie: "Ring + Pie"
         }
     }
 }

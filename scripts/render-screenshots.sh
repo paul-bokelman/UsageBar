@@ -44,7 +44,8 @@ capture() {
   sleep 0.5
   "$app" -demo -demoPopover \
     -hiddenLimitTypes '()' -popoverShowsAllLimits YES -showRemainingMode NO \
-    -iconDisplayMode percentage_only -iconStyleMode color_translucent -menuBarIconSize medium \
+    -iconDisplayMode percentage_only -iconStyleMode color_translucent -iconShowsPercentage YES -iconRingLayout separate -iconPalette brand \
+    -menuBarIconSize medium \
     -graphDisplayType circular "$@" >/dev/null 2>&1 &
   local pid=$!
   sleep 4

@@ -137,12 +137,13 @@ final class MenuBarManager {
         // 缓存不清 —— 键里已含口径，两个口径的图各自留着，切回去时直接命中
         NotificationCenter.default.publisher(for: .remainingModeToggled)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self = self else { return }
-                // 只有真正变化时才会收到这条通知（见 UserSettings.showRemainingMode），
-                // 所以取反就是切换前的口径，够用了
-                let to = self.settings.showRemainingMode
+            .sink { [weak self] note in
+                guard let self = self, let provider = note.userInfo?["provider"] as? ProviderType else { return }
+                // Posted only on a real change (see UserSettings.providerPreferences), so the
+                // opposite of the new value is where it came from
+                let to = self.settings.preferences(for: provider).showsRemaining
                 self.ui.animateRemainingModeTransition(
+                    provider: provider,
                     from: !to,
                     to: to,
                     usageData: self.dataManager.usageData,

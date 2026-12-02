@@ -6,6 +6,15 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Merged ring layouts.** A provider's 5-hour and weekly limits can share one icon: Two Rings (weekly on an inner ring) or Ring + Pie (weekly fills the middle as a pie). Each 5-hour/weekly pair merges (Gemini and Antigravity's Claude/GPT pool separately); other limits keep their own icons. Merged icons carry no number. `RingPairing` holds the pairing logic, covered by tests.
+- **Show percentage** switch: hides the number inside each metric icon.
+- **Colors per provider:** Brand (default; each provider's company colors), Classic (the original palette) or Custom. Custom puts a color dot beside each limit; clicking it opens a popover with the system color picker, a hex field and Reset to Brand. Brand and custom colors take one base color per limit and derive deeper 70% and 90% shades from it (`LimitColorMath`, tested); colors apply to the menu bar, popover rings, pace graph and Settings glyphs.
+
+### Changed
+- Menu bar Style, Show, Layout and Show percentage, and the popover's Graph, Weekdays only, Show remaining and Include hidden limits, are set per provider in its own Settings tab (`ProviderPreferences`, stored as `providerPreferences`). The old global keys seed every provider once and are removed (only saved values migrate, not launch arguments). Show remaining flips one provider at a time, in the popover and the menu bar. Size stays global. Providers set to Logo each show their own logo, and monochrome icons beside colored ones are drawn in the menu bar's text color.
+- Connected provider tabs use a compact header row and scroll within a fixed height.
+
 ### Removed
 - The credit line in Settings › About (the README keeps it), per-file author headers, and `docs/archive/`.
 

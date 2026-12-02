@@ -125,7 +125,7 @@ extension LimitType {
         case .codexExtraUsage: UsageColorScheme.codexExtraUsageBadgeColor(isExhausted: percentage >= 100)
         case .geminiFiveHour: UsageColorScheme.geminiFiveHourColor(percentage)
         case .geminiWeekly: UsageColorScheme.geminiWeeklyColor(percentage)
-        case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly: UsageColorScheme.antigravityThirdPartyColor(percentage)
+        case .antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly: UsageColorScheme.antigravityThirdPartyColor(percentage, weekly: self == .antigravityThirdPartyWeekly)
         }
         return Color(nsColor: nsColor)
     }
@@ -136,6 +136,8 @@ struct LimitGlyph: View {
     let type: LimitType
     let percentage: Double?
     var size: CGFloat = 18
+    /// Colors come from the provider's palette, which isn't an input; observing redraws on a palette or color change
+    @ObservedObject private var settings = UserSettings.shared
 
     var body: some View {
         let used = min(max(percentage ?? 0, 0), 100)
@@ -209,19 +211,45 @@ struct ThumbnailPicker<Option: Hashable, Thumbnail: View>: View {
 struct MenuBarIconImage: View {
     @ObservedObject var data: DataRefreshManager
     var overrides = MenuBarIconRenderer.Overrides()
-    /// Thumbnails show a single provider so three of them fit side by side
-    var singleProvider = false
+    /// Draw only this provider's group, as its own settings thumbnails do
+    var provider: ProviderType?
     weak var button: NSStatusBarButton?
+    /// The renderer reads preferences (colors, layout, used/remaining) itself; observing redraws when they change
+    @ObservedObject private var settings = UserSettings.shared
 
     var body: some View {
         let renderer = MenuBarIconRenderer()
         renderer.overrides = overrides
-        let claude = data.usageData
-        let codex = singleProvider && claude != nil ? nil : data.codexUsageData
-        let gemini = singleProvider && (claude != nil || codex != nil) ? nil : data.geminiUsageData
+        let claude = provider == nil || provider == .claude ? data.usageData : nil
+        let codex = provider == nil || provider == .codex ? data.codexUsageData : nil
+        let gemini = provider == nil || provider == .gemini ? data.geminiUsageData : nil
         let image = renderer.createIcon(usageData: claude, codexUsageData: codex, geminiUsageData: gemini, button: button)
         return Image(nsImage: image)
             .foregroundStyle(UsageColorScheme.isDarkMode(for: button) ? .white : .black)
+    }
+}
+
+/// One provider's real menu bar icon with an option swapped, on a menu-bar-tinted tile for thumbnail pickers
+struct MenuBarIconThumbnail: View {
+    @ObservedObject var data: DataRefreshManager
+    let provider: ProviderType
+    var overrides: MenuBarIconRenderer.Overrides
+    weak var button: NSStatusBarButton?
+
+    var body: some View {
+        var overrides = overrides
+        overrides.size = overrides.size ?? .large
+        return MenuBarIconImage(data: data, overrides: overrides, provider: provider, button: button)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(backdrop)
+            .clipShape(.rect(cornerRadius: 8))
+    }
+
+    /// Thumbnails sit on the same tint as the preview's menu bar so colors read the same
+    private var backdrop: Color {
+        UsageColorScheme.isDarkMode(for: button)
+            ? Color(red: 0.16, green: 0.16, blue: 0.30)
+            : Color(red: 0.78, green: 0.80, blue: 1.0)
     }
 }
 
@@ -269,16 +297,19 @@ struct MenuBarPreview: View {
 /// Miniature of the popover's ring or pace graph
 struct GraphThumbnail: View {
     let type: GraphDisplayType
+    /// The provider's 5-hour and weekly colors
+    var primary: Color = .green
+    var secondary: Color = .purple
 
     var body: some View {
         switch type {
         case .ring:
             ZStack {
                 Circle().trim(from: 0, to: 0.62)
-                    .stroke(Color.green, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .stroke(primary, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .frame(width: 26, height: 26)
                 Circle().trim(from: 0, to: 0.38)
-                    .stroke(Color.purple, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 2]))
+                    .stroke(secondary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 2]))
                     .frame(width: 16, height: 16)
             }
             .rotationEffect(.degrees(-90))
@@ -289,12 +320,154 @@ struct GraphThumbnail: View {
                 diagonal.move(to: CGPoint(x: inset.minX, y: inset.maxY))
                 diagonal.addLine(to: CGPoint(x: inset.maxX, y: inset.minY))
                 context.stroke(diagonal, with: .color(.secondary.opacity(0.6)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                let dots: [(CGFloat, CGFloat, Color)] = [(0.35, 0.55, .green), (0.7, 0.45, .purple)]
+                let dots: [(CGFloat, CGFloat, Color)] = [(0.35, 0.55, primary), (0.7, 0.45, secondary)]
                 for (x, y, color) in dots {
                     let point = CGPoint(x: inset.minX + inset.width * x, y: inset.maxY - inset.height * y)
                     context.fill(Path(ellipseIn: CGRect(x: point.x - 3.5, y: point.y - 3.5, width: 7, height: 7)), with: .color(color))
                 }
             }
         }
+    }
+}
+
+// MARK: - Limit Colors
+
+/// A limit's color dot. Clicking it opens a small editor: the system color picker, a hex field, and reset.
+/// `hex` is the custom base color; nil means the limit uses its brand color.
+struct LimitColorSwatch: View {
+    let type: LimitType
+    let title: String
+    @Binding var hex: String?
+    @State private var editing = false
+
+    var body: some View {
+        Button { editing = true } label: {
+            Circle()
+                .fill(Color(nsColor: NSColor(LimitColorEditor.base(type: type, hex: hex))))
+                .frame(width: 16, height: 16)
+                .overlay { Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5) }
+                .padding(3)
+                .overlay {
+                    Circle().strokeBorder(editing ? Color.accentColor : .clear, lineWidth: 2)
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Change the \(title) color")
+        .accessibilityLabel("\(title) color")
+        .accessibilityValue(LimitColorEditor.hexString(type: type, hex: hex))
+        .popover(isPresented: $editing, arrowEdge: .bottom) {
+            LimitColorEditor(type: type, title: title, hex: $hex)
+        }
+    }
+}
+
+/// Popover content for one limit's color
+struct LimitColorEditor: View {
+    let type: LimitType
+    let title: String
+    @Binding var hex: String?
+    @State private var draft = ""
+    @FocusState private var hexFocused: Bool
+
+    static func base(type: LimitType, hex: String?) -> LimitColorMath.RGB {
+        hex.flatMap(LimitColorMath.rgb(fromHex:)) ?? LimitColorMath.rgb(fromHex: type.brandHex)!
+    }
+
+    static func hexString(type: LimitType, hex: String?) -> String {
+        LimitColorMath.hex(from: base(type: type, hex: hex))
+    }
+
+    private var base: LimitColorMath.RGB { Self.base(type: type, hex: hex) }
+    private var draftIsValid: Bool { LimitColorMath.rgb(fromHex: draft) != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+
+            HStack(spacing: 10) {
+                ColorPicker("Color", selection: pickerColor, supportsOpacity: false)
+                    .labelsHidden()
+                TextField("Hex", text: $draft, prompt: Text("#RRGGBB"))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.body.monospaced())
+                    .frame(width: 96)
+                    .focused($hexFocused)
+                    .onSubmit(commitDraft)
+                    .onChange(of: draft) { _ in
+                        // Apply as soon as it's a full color, so the swatch and menu bar follow along
+                        let cleaned = draft.trimmingCharacters(in: .whitespaces)
+                        if cleaned.filter(\.isHexDigit).count == 6, draftIsValid { commitDraft() }
+                    }
+                    .overlay(alignment: .trailing) {
+                        if !draftIsValid && !draft.isEmpty {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundStyle(.orange)
+                                .padding(.trailing, 6)
+                                .help("Use six hex digits, like #D97757")
+                        }
+                    }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 14) {
+                    tier(.normal, "Under 70%")
+                    tier(.warning, "70%+")
+                    tier(.critical, "90%+")
+                }
+                Text("Rings deepen as the limit runs low.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            HStack {
+                Text(hex == nil ? "Brand color" : "Custom")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Reset to Brand") {
+                    hex = nil
+                    draft = type.brandHex
+                }
+                .disabled(hex == nil)
+            }
+        }
+        .padding(14)
+        .frame(width: 260)
+        .onAppear { draft = Self.hexString(type: type, hex: hex) }
+    }
+
+    private func tier(_ tier: LimitColorMath.Tier, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(Color(nsColor: NSColor(LimitColorMath.shade(base, tier: tier))))
+                .frame(width: 10, height: 10)
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var pickerColor: Binding<Color> {
+        Binding(
+            get: { Color(nsColor: NSColor(base)) },
+            set: { color in
+                guard let rgb = NSColor(color).limitRGB else { return }
+                let newHex = LimitColorMath.hex(from: rgb)
+                apply(newHex)
+                if !hexFocused { draft = newHex }
+            }
+        )
+    }
+
+    private func commitDraft() {
+        guard let rgb = LimitColorMath.rgb(fromHex: draft) else { return }
+        apply(LimitColorMath.hex(from: rgb))
+    }
+
+    /// Picking the brand color again counts as back to brand, so "Reset" isn't left on for nothing
+    private func apply(_ newHex: String) {
+        let value: String? = newHex == type.brandHex ? nil : newHex
+        if value != hex { hex = value }
     }
 }

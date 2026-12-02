@@ -51,7 +51,7 @@ struct GeminiColumnView: View {
     var body: some View {
         VStack(spacing: 15) {
             Group {
-                switch UserSettings.shared.graphDisplayType {
+                switch UserSettings.shared.preferences(for: .gemini).graph {
                 case .ring:
                     ringView
                         .frame(height: 114)
@@ -73,7 +73,7 @@ struct GeminiColumnView: View {
                 }
             }
             .onLongPressGesture(minimumDuration: 3.0) {
-                guard UserSettings.shared.graphDisplayType == .ring else { return }
+                guard UserSettings.shared.preferences(for: .gemini).graph == .ring else { return }
                 let allTypes = UsageDetailView.LoadingAnimationType.allCases
                 let currentIndex = allTypes.firstIndex(of: animationType) ?? 0
                 animationType = allTypes[(currentIndex + 1) % allTypes.count]

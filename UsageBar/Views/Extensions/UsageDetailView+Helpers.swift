@@ -124,7 +124,7 @@ extension UsageDetailView {
         Circle()
             .trim(from: 0, to: 1)
             .stroke(
-                Color.purple,  // 使用紫色系与7天限制主题一致
+                UsageColorScheme.sevenDayColorSwiftUI(0, opacity: 1),  // follows the weekly ring's color
                 style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [8, 6])
             )
             .frame(width: 114, height: 114)
@@ -136,7 +136,7 @@ extension UsageDetailView {
         Circle()
             .trim(from: 0, to: 0.4)
             .stroke(
-                Color.purple.opacity(0.6),  // 使用紫色系与7天限制主题一致
+                UsageColorScheme.sevenDayColorSwiftUI(0, opacity: 0.6),
                 style: StrokeStyle(lineWidth: 3, lineCap: .round)
             )
             .frame(width: 114, height: 114)

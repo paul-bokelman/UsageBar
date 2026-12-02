@@ -60,7 +60,7 @@ struct CodexColumnView: View {
             // 圆环区域
             // 根据用户设置选择圆环图或节奏图
             Group {
-                switch UserSettings.shared.graphDisplayType {
+                switch UserSettings.shared.preferences(for: .codex).graph {
                 case .ring:
                     ZStack {
                         if let primary = primaryRingData {
@@ -147,7 +147,7 @@ struct CodexColumnView: View {
             }
             .onLongPressGesture(minimumDuration: 3.0) {
                 // 长按圆环切换动画类型（仅圆环图有效）
-                guard UserSettings.shared.graphDisplayType == .ring else { return }
+                guard UserSettings.shared.preferences(for: .codex).graph == .ring else { return }
                 let allTypes = UsageDetailView.LoadingAnimationType.allCases
                 let currentIndex = allTypes.firstIndex(of: animationType) ?? 0
                 animationType = allTypes[(currentIndex + 1) % allTypes.count]
@@ -182,11 +182,12 @@ struct CodexColumnView: View {
 
     // MARK: - Loading Animations
 
-    private let codexPrimaryColor = Color(red: 45/255.0, green: 212/255.0, blue: 191/255.0)
-    private let codexPrimaryDark = Color(red: 13/255.0, green: 148/255.0, blue: 136/255.0)
-    private let codexSecondaryColor = Color(red: 96/255.0, green: 165/255.0, blue: 250/255.0)
-    private let codexSecondaryDark = Color(red: 37/255.0, green: 99/255.0, blue: 235/255.0)
-    private let codexSecondaryDeep = Color(red: 30/255.0, green: 58/255.0, blue: 138/255.0)
+    // The palette's three usage tiers, so loading follows the provider's colors
+    private let codexPrimaryColor = UsageColorScheme.codexPrimaryColorSwiftUI(0, opacity: 1)
+    private let codexPrimaryDark = UsageColorScheme.codexPrimaryColorSwiftUI(80, opacity: 1)
+    private let codexSecondaryColor = UsageColorScheme.codexSecondaryColorSwiftUI(0, opacity: 1)
+    private let codexSecondaryDark = UsageColorScheme.codexSecondaryColorSwiftUI(80, opacity: 1)
+    private let codexSecondaryDeep = UsageColorScheme.codexSecondaryColorSwiftUI(95, opacity: 1)
 
     @ViewBuilder
     private func codexLoadingAnimation() -> some View {

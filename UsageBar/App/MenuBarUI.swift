@@ -59,6 +59,7 @@ class MenuBarUI: NSObject {
     /// 动画中途跳一下就会瞬间结束或倒退
     private var transitionStartUptime: TimeInterval?
     /// 动画的起止口径
+    private var transitionProvider: ProviderType = .claude
     private var transitionFrom = false
     private var transitionTo = false
     /// 动画期间的数据快照。期间若有数据刷新，只更新这里，由下一帧带上新数据一起画，
@@ -374,6 +375,7 @@ class MenuBarUI: NSObject {
     /// 按同一条曲线逐帧重画（曲线见 `UsageDisplayMode.springProgress`），这样两处手感一致。
     /// 动画期间的帧不进缓存 —— 中间态是一次性的，塞进去只会把 FIFO 缓存冲掉。
     func animateRemainingModeTransition(
+        provider: ProviderType,
         from: Bool,
         to: Bool,
         usageData: UsageData?,
@@ -400,6 +402,7 @@ class MenuBarUI: NSObject {
 
         stopRemainingModeTransition()
 
+        transitionProvider = provider
         transitionFrom = from
         transitionTo = to
         transitionSnapshot = snapshot
@@ -431,6 +434,7 @@ class MenuBarUI: NSObject {
         let progress = isFinished ? 1 : UsageDisplayMode.springProgress(elapsed: elapsed)
 
         iconRenderer.transition = MenuBarIconRenderer.RemainingModeTransition(
+            provider: transitionProvider,
             from: transitionFrom,
             to: transitionTo,
             progress: progress
@@ -474,7 +478,7 @@ class MenuBarUI: NSObject {
     private func generateCacheKey(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil) -> String {
         let isMulti = settings.isMultiProviderActive
         guard let data = usageData else {
-            var key = "no_data_\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
+            var key = "no_data_\(iconStylesCacheKey)_mp\(isMulti)"
             if let codex = codexUsageData {
                 let activeTypes = settings.getActiveDisplayTypes(usageData: nil, codexUsageData: codex, geminiUsageData: geminiUsageData, forMenuBar: true)
                     .map(\.rawValue)
@@ -509,7 +513,7 @@ class MenuBarUI: NSObject {
         }
 
         // 口径要进 key：同一个 66% 在已用/余量两种模式下画出来是不同的图
-        var key = "\(settings.iconDisplayMode.rawValue)_\(settings.iconStyleMode.rawValue)_mp\(isMulti)_rm\(settings.showRemainingMode)"
+        var key = "\(iconStylesCacheKey)_mp\(isMulti)"
 
         if let fiveHour = data.fiveHour {
             key += "_5h\(Int(fiveHour.percentage))"
@@ -537,6 +541,16 @@ class MenuBarUI: NSObject {
         }
         key += geminiCacheKeyPart(geminiUsageData, includeTypes: false)
         return key
+    }
+
+    /// Every provider's preferences, since each draws its own group differently
+    /// (colors and used/remaining included: the same 66% draws differently under each)
+    private var iconStylesCacheKey: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return ProviderType.allCases.map { provider in
+            (try? encoder.encode(settings.preferences(for: provider))).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }.joined(separator: "|")
     }
 
     private func geminiCacheKeyPart(_ gemini: GeminiUsageData?, includeTypes: Bool) -> String {

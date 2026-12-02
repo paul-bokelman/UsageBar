@@ -2,7 +2,7 @@
 //  ProviderPane.swift
 //  UsageBar
 //
-//  One pane per provider: who's signed in, and which of its limits show in the menu bar.
+//  One pane per provider: who's signed in, how its menu bar icons and popover column look, and its colors.
 //
 
 import SwiftUI
@@ -10,6 +10,7 @@ import SwiftUI
 struct ProviderPane: View {
     let provider: ProviderType
     @ObservedObject var data: DataRefreshManager
+    weak var button: NSStatusBarButton?
     @ObservedObject private var settings = UserSettings.shared
     @State private var renaming: Account.ID?
     @State private var draftName = ""
@@ -22,17 +23,28 @@ struct ProviderPane: View {
             }
 
             if !accounts.isEmpty {
+                Section("Menu Bar") {
+                    appearanceRows
+                }
+
+                Section("Popover") {
+                    popoverRows
+                }
+
                 Section {
+                    Picker("Colors", selection: pref(\.palette)) {
+                        Text("Brand").tag(LimitPalette.brand)
+                        Text("Classic").tag(LimitPalette.classic)
+                        Text("Custom").tag(LimitPalette.custom)
+                    }
+                    .pickerStyle(.segmented)
                     ForEach(limits, id: \.self) { type in
                         limitRow(type)
                     }
                 } header: {
-                    Text("Menu Bar")
+                    Text("Limits")
                 } footer: {
-                    if limits.isEmpty {
-                        Text("Limits appear once \(provider.displayName) reports usage.")
-                            .foregroundStyle(.secondary)
-                    }
+                    limitsFooter
                 }
 
                 Section(provider == .gemini ? "Account" : "Accounts") {
@@ -48,6 +60,8 @@ struct ProviderPane: View {
         }
         .formStyle(.grouped)
         .animation(.default, value: accounts.map(\.id))
+        .animation(.default, value: canMergeRings)
+        .animation(.default, value: prefs)
         .alert("Remove \(removing?.displayName ?? "account")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button("Remove", role: .destructive) {
                 if let account = removing { remove(account) }
@@ -61,30 +75,132 @@ struct ProviderPane: View {
 
     // MARK: - Header
 
+    /// Big and centered with the sign-in button until connected; then a compact row, leaving room for the options
+    @ViewBuilder
     private var header: some View {
-        VStack(spacing: 10) {
-            ProviderLogo(provider: provider, size: 64)
-                .shadow(color: .black.opacity(0.12), radius: 3, y: 1.5)
-            VStack(spacing: 2) {
-                Text(provider.displayName)
-                    .font(.title2.weight(.semibold))
-                if let current = currentAccount {
-                    Text(current.displayName)
-                        .foregroundStyle(.secondary)
-                } else {
+        if accounts.isEmpty {
+            VStack(spacing: 10) {
+                ProviderLogo(provider: provider, size: 64)
+                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1.5)
+                VStack(spacing: 2) {
+                    Text(provider.displayName)
+                        .font(.title2.weight(.semibold))
                     Text(provider == .gemini ? "Reads your quota from Antigravity" : "Not signed in")
                         .foregroundStyle(.secondary)
                 }
-            }
-            if accounts.isEmpty {
                 Button(provider == .gemini ? "Connect Antigravity" : "Sign In…", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .padding(.top, 4)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        } else {
+            HStack(spacing: 12) {
+                ProviderLogo(provider: provider, size: 36)
+                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(provider.displayName)
+                        .font(.headline)
+                    if let current = currentAccount {
+                        Text(current.displayName)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+    }
+
+    // MARK: - Appearance
+
+    @ViewBuilder
+    private var appearanceRows: some View {
+        LabeledContent("Style") {
+            ThumbnailPicker(selection: pref(\.style), options: IconStyleMode.allCases, title: \.shortName) { style in
+                MenuBarIconThumbnail(data: data, provider: provider, overrides: .init(style: style), button: button)
+            }
+        }
+        LabeledContent("Show") {
+            ThumbnailPicker(selection: pref(\.content), options: [.percentageOnly, .both, .iconOnly], title: \.shortName) { content in
+                MenuBarIconThumbnail(data: data, provider: provider, overrides: .init(content: content), button: button)
+            }
+        }
+        if canMergeRings {
+            LabeledContent("Layout") {
+                ThumbnailPicker(selection: pref(\.ringLayout), options: RingLayout.allCases, title: \.shortName) { layout in
+                    MenuBarIconThumbnail(data: data, provider: provider, overrides: .init(content: .percentageOnly, ringLayout: layout), button: button)
+                }
+            }
+        }
+        // Only while some icon would draw a number: not for Logo, nor when every ring is merged
+        if prefs.content != .iconOnly && hasNumberedIcon {
+            Toggle("Show percentage", isOn: pref(\.showsPercentage))
+                .toggleStyle(.switch)
+        }
+    }
+
+    private var prefs: ProviderPreferences { settings.preferences(for: provider) }
+
+    /// A binding to one field of this provider's preferences
+    private func pref<Value>(_ keyPath: WritableKeyPath<ProviderPreferences, Value>) -> Binding<Value> {
+        Binding(
+            get: { settings.preferences(for: provider)[keyPath: keyPath] },
+            set: { value in
+                var updated = settings.preferences(for: provider)
+                updated[keyPath: keyPath] = value
+                settings.setPreferences(updated, for: provider)
+            }
+        )
+    }
+
+    /// Limits showing in the menu bar that have a reading
+    private var shownLimits: [LimitType] {
+        limits.filter { settings.isLimitShown($0) && percentage($0) != nil }
+    }
+
+    /// The merged layouts only change anything while a 5-hour/weekly pair both show
+    private var canMergeRings: Bool {
+        RingPairing.canMerge(shownLimits, pairs: UserSettings.ringPairs)
+    }
+
+    /// Whether any icon would still draw a number: merged pairs never do
+    private var hasNumberedIcon: Bool {
+        guard prefs.ringLayout.isMerged else { return true }
+        return RingPairing.slots(shownLimits, pairs: UserSettings.ringPairs).contains {
+            if case .single = $0 { return true } else { return false }
+        }
+    }
+
+    // MARK: - Popover
+
+    @ViewBuilder
+    private var popoverRows: some View {
+        LabeledContent("Graph") {
+            ThumbnailPicker(selection: pref(\.graph), options: GraphDisplayType.allCases, title: \.shortName) { type in
+                GraphThumbnail(type: type, primary: graphColors.primary, secondary: graphColors.secondary)
+            }
+        }
+        if prefs.graph == .pace {
+            Toggle(isOn: pref(\.paceWeekdaysOnly)) {
+                Text("Weekdays only")
+                Text("Weekends don't count toward weekly pace")
+            }
+        }
+        Toggle(isOn: pref(\.showsRemaining)) {
+            Text("Show remaining")
+            Text("Fill with what's left, not what's used. Also flips the menu bar icons")
+        }
+        Toggle(isOn: pref(\.popoverShowsAllLimits)) {
+            Text("Include hidden limits")
+            Text("List limits even when they're off in the menu bar")
+        }
+    }
+
+    /// This provider's 5-hour and weekly colors, for the graph thumbnails
+    private var graphColors: (primary: Color, secondary: Color) {
+        let pair = UserSettings.ringPairs.first { $0.outer.provider == provider }!
+        return (Color(nsColor: UsageColorScheme.currentBaseColor(pair.outer)), Color(nsColor: UsageColorScheme.currentBaseColor(pair.inner)))
     }
 
     // MARK: - Limits
@@ -98,9 +214,46 @@ struct ProviderPane: View {
                 Text(percentage(type).map { "\(Int($0.rounded()))%" } ?? "–")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                if prefs.palette == .custom {
+                    LimitColorSwatch(type: type, title: type.shortName(in: data.usageData), hex: customColor(type))
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
         }
         .toggleStyle(.switch)
+    }
+
+    @ViewBuilder
+    private var limitsFooter: some View {
+        if limits.isEmpty {
+            Text("Limits appear once \(provider.displayName) reports usage.")
+                .foregroundStyle(.secondary)
+        } else if prefs.palette == .custom {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Click a color to change it. Custom colors start from \(provider.displayName)'s brand colors, and each deepens as its limit runs low.")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !prefs.customColors.isEmpty {
+                    Button("Reset All") {
+                        settings.updatePreferences(for: provider) { $0.customColors = [:] }
+                    }
+                    .controlSize(.small)
+                }
+            }
+        } else if prefs.style == .monochrome {
+            Text("Mono menu bar icons ignore colors; the popover still uses them.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// This limit's custom base color, nil while it uses its brand color
+    private func customColor(_ type: LimitType) -> Binding<String?> {
+        Binding(
+            get: { prefs.customColors[type.rawValue] },
+            set: { hex in
+                settings.updatePreferences(for: provider) { $0.customColors[type.rawValue] = hex }
+            }
+        )
     }
 
     /// Limits this provider reports right now

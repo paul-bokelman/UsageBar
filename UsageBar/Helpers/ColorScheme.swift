@@ -66,6 +66,10 @@ enum UsageColorScheme {
     /// - Returns: 对应的状态颜色
     /// - Note: 0-70% 绿色(安全), 70-90% 橙色(警告), 90-100% 红色(危险)
     static func fiveHourColor(_ percentage: Double) -> NSColor {
+        paletteColor(.fiveHour, percentage: percentage) ?? classicFiveHourColor(percentage)
+    }
+
+    static func classicFiveHourColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 40/255.0, green: 180/255.0, blue: 70/255.0, alpha: 1.0)  // 稍暗的绿色 #28B446
         } else if percentage < 90 {
@@ -81,6 +85,7 @@ enum UsageColorScheme {
     /// - Note: 0-70% 绿色(安全), 70-90% 橙色(警告), 90-100% 红色(危险)
     ///         详细界面使用时会添加透明度，使颜色更柔和
     static func fiveHourColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.fiveHour, percentage: percentage, opacity: opacity) { return themed }
         if percentage < 70 {
             return .green.opacity(opacity)  // 系统绿色
         } else if percentage < 90 {
@@ -116,6 +121,10 @@ enum UsageColorScheme {
     /// - Note: 当前方案 - 淡紫→浓紫→深紫红
     ///         0-70% 淡紫色(安全), 70-90% 浓紫色(警告), 90-100% 深紫红色(危险)
     static func sevenDayColor(_ percentage: Double) -> NSColor {
+        paletteColor(.sevenDay, percentage: percentage) ?? classicSevenDayColor(percentage)
+    }
+
+    static func classicSevenDayColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 192/255.0, green: 132/255.0, blue: 252/255.0, alpha: 1.0)  // 淡紫色 #C084FC
         } else if percentage < 90 {
@@ -132,6 +141,7 @@ enum UsageColorScheme {
     ///         0-70% 淡紫色(安全), 70-90% 浓紫色(警告), 90-100% 深紫红色(危险)
     ///         详细界面使用时会添加透明度，使颜色更柔和
     static func sevenDayColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.sevenDay, percentage: percentage, opacity: opacity) { return themed }
         if percentage < 70 {
             return Color(red: 192/255.0, green: 132/255.0, blue: 252/255.0).opacity(opacity)  // 淡紫色 #C084FC
         } else if percentage < 90 {
@@ -166,6 +176,10 @@ enum UsageColorScheme {
     /// - Returns: 对应的状态颜色
     /// - Note: 0-70% 粉色(安全), 70-90% 玫红色(警告), 90-100% 紫红色(危险)
     static func extraUsageColor(_ percentage: Double) -> NSColor {
+        paletteColor(.extraUsage, percentage: percentage) ?? classicExtraUsageColor(percentage)
+    }
+
+    static func classicExtraUsageColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 255/255.0, green: 158/255.0, blue: 205/255.0, alpha: 1.0)  // 粉色 #FF9ECD
         } else if percentage < 90 {
@@ -192,6 +206,10 @@ enum UsageColorScheme {
     /// - Returns: 对应的状态颜色
     /// - Note: 0-70% 琥珀色(安全), 70-90% 橙色(警告), 90-100% 橙红色(危险)
     static func opusWeeklyColor(_ percentage: Double) -> NSColor {
+        paletteColor(.opusWeekly, percentage: percentage) ?? classicOpusWeeklyColor(percentage)
+    }
+
+    static func classicOpusWeeklyColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 251/255.0, green: 191/255.0, blue: 36/255.0, alpha: 1.0)  // 琥珀色 #FBBF24
         } else if percentage < 90 {
@@ -218,6 +236,10 @@ enum UsageColorScheme {
     /// - Returns: 对应的状态颜色
     /// - Note: 0-70% 浅蓝色(安全), 70-90% 蓝色(警告), 90-100% 深靛蓝色(危险)
     static func sonnetWeeklyColor(_ percentage: Double) -> NSColor {
+        paletteColor(.sonnetWeekly, percentage: percentage) ?? classicSonnetWeeklyColor(percentage)
+    }
+
+    static func classicSonnetWeeklyColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 100/255.0, green: 200/255.0, blue: 255/255.0, alpha: 1.0)  // 浅蓝色 #64C8FF
         } else if percentage < 90 {
@@ -242,6 +264,10 @@ enum UsageColorScheme {
     /// 根据 Codex primary 使用百分比返回 NSColor
     /// - Note: 0-70% 亮松石(安全), 70-90% 深松石(警告), 90-100% 最深松石(危险)
     static func codexPrimaryColor(_ percentage: Double) -> NSColor {
+        paletteColor(.codexPrimary, percentage: percentage) ?? classicCodexPrimaryColor(percentage)
+    }
+
+    static func classicCodexPrimaryColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 45/255.0, green: 212/255.0, blue: 191/255.0, alpha: 1.0)  // #2DD4BF 亮松石
         } else if percentage < 90 {
@@ -253,6 +279,7 @@ enum UsageColorScheme {
 
     /// 根据 Codex primary 使用百分比返回 SwiftUI Color
     static func codexPrimaryColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.codexPrimary, percentage: percentage, opacity: opacity) { return themed }
         if percentage < 70 {
             return Color(red: 45/255.0, green: 212/255.0, blue: 191/255.0).opacity(opacity)   // #2DD4BF
         } else if percentage < 90 {
@@ -278,6 +305,10 @@ enum UsageColorScheme {
     /// - Note: 0-70% 天空蓝(安全), 70-90% 蓝色(警告), 90-100% 深蓝(危险)
     ///         与 primary 的松石色系区分，避免两个圆环过于接近
     static func codexSecondaryColor(_ percentage: Double) -> NSColor {
+        paletteColor(.codexSecondary, percentage: percentage) ?? classicCodexSecondaryColor(percentage)
+    }
+
+    static func classicCodexSecondaryColor(_ percentage: Double) -> NSColor {
         if percentage < 70 {
             return NSColor(red: 96/255.0, green: 165/255.0, blue: 250/255.0, alpha: 1.0)   // #60A5FA 天空蓝
         } else if percentage < 90 {
@@ -289,6 +320,7 @@ enum UsageColorScheme {
 
     /// 根据 Codex secondary 使用百分比返回 SwiftUI Color
     static func codexSecondaryColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.codexSecondary, percentage: percentage, opacity: opacity) { return themed }
         if percentage < 70 {
             return Color(red: 96/255.0, green: 165/255.0, blue: 250/255.0).opacity(opacity)  // #60A5FA
         } else if percentage < 90 {
@@ -318,11 +350,16 @@ enum UsageColorScheme {
     }
 
     static func geminiFiveHourColor(_ percentage: Double) -> NSColor {
+        paletteColor(.geminiFiveHour, percentage: percentage) ?? classicGeminiFiveHourColor(percentage)
+    }
+
+    static func classicGeminiFiveHourColor(_ percentage: Double) -> NSColor {
         let (r, g, b) = geminiFiveHourRGB(percentage)
         return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
     }
 
     static func geminiFiveHourColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.geminiFiveHour, percentage: percentage, opacity: opacity) { return themed }
         let (r, g, b) = geminiFiveHourRGB(percentage)
         return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
     }
@@ -341,11 +378,16 @@ enum UsageColorScheme {
     }
 
     static func geminiWeeklyColor(_ percentage: Double) -> NSColor {
+        paletteColor(.geminiWeekly, percentage: percentage) ?? classicGeminiWeeklyColor(percentage)
+    }
+
+    static func classicGeminiWeeklyColor(_ percentage: Double) -> NSColor {
         let (r, g, b) = geminiWeeklyRGB(percentage)
         return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
     }
 
     static func geminiWeeklyColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+        if let themed = paletteColorSwiftUI(.geminiWeekly, percentage: percentage, opacity: opacity) { return themed }
         let (r, g, b) = geminiWeeklyRGB(percentage)
         return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
     }
@@ -364,18 +406,24 @@ enum UsageColorScheme {
         else { return (63, 98, 18) }                       // #3F6212 olive
     }
 
-    static func antigravityThirdPartyColor(_ percentage: Double) -> NSColor {
+    static func antigravityThirdPartyColor(_ percentage: Double, weekly: Bool = false) -> NSColor {
+        paletteColor(weekly ? .antigravityThirdPartyWeekly : .antigravityThirdPartyFiveHour, percentage: percentage)
+            ?? classicAntigravityThirdPartyColor(percentage)
+    }
+
+    static func classicAntigravityThirdPartyColor(_ percentage: Double) -> NSColor {
         let (r, g, b) = antigravityThirdPartyRGB(percentage)
         return NSColor(red: r/255.0, green: g/255.0, blue: b/255.0, alpha: 1.0)
     }
 
-    static func antigravityThirdPartyColorSwiftUI(_ percentage: Double, opacity: Double = 0.9) -> Color {
+    static func antigravityThirdPartyColorSwiftUI(_ percentage: Double, opacity: Double = 0.9, weekly: Bool = false) -> Color {
+        if let themed = paletteColorSwiftUI(weekly ? .antigravityThirdPartyWeekly : .antigravityThirdPartyFiveHour, percentage: percentage, opacity: opacity) { return themed }
         let (r, g, b) = antigravityThirdPartyRGB(percentage)
         return Color(red: r/255.0, green: g/255.0, blue: b/255.0).opacity(opacity)
     }
 
-    static func antigravityThirdPartyColorAdaptive(_ percentage: Double, for statusButton: NSStatusBarButton? = nil) -> NSColor {
-        let baseColor = antigravityThirdPartyColor(percentage)
+    static func antigravityThirdPartyColorAdaptive(_ percentage: Double, weekly: Bool = false, for statusButton: NSStatusBarButton? = nil) -> NSColor {
+        let baseColor = antigravityThirdPartyColor(percentage, weekly: weekly)
         return isDarkMode(for: statusButton) ? baseColor.adjustedForDarkMode() : baseColor
     }
 
@@ -394,8 +442,10 @@ enum UsageColorScheme {
     /// 都是我们拍的，$10 算低还是 $5 算低毫无依据。耗尽则不同，它是 API 明确返回的事实
     /// （`overage_limit_reached` / `spend_control.reached` / 余额归零），标红只是照实画。
     static func codexExtraUsageBadgeColor(isExhausted: Bool) -> NSColor {
-        isExhausted ? .systemRed : NSColor(red: 245/255.0, green: 158/255.0, blue: 11/255.0, alpha: 1.0)  // #F59E0B
+        isExhausted ? .systemRed : paletteColor(.codexExtraUsage, percentage: 0) ?? classicCodexExtraUsageColor
     }
+
+    static let classicCodexExtraUsageColor = NSColor(red: 245/255.0, green: 158/255.0, blue: 11/255.0, alpha: 1.0)  // #F59E0B
 
     static func codexExtraUsageBadgeColorAdaptive(isExhausted: Bool, for statusButton: NSStatusBarButton? = nil) -> NSColor {
         let baseColor = codexExtraUsageBadgeColor(isExhausted: isExhausted)
@@ -404,7 +454,7 @@ enum UsageColorScheme {
 
     /// 详情面板用的 SwiftUI 版本，与菜单栏徽章同色
     static func codexExtraUsageBadgeColorSwiftUI(isExhausted: Bool) -> Color {
-        isExhausted ? .red : Color(red: 245/255.0, green: 158/255.0, blue: 11/255.0)
+        isExhausted ? .red : Color(nsColor: codexExtraUsageBadgeColor(isExhausted: false))
     }
 
     // MARK: - 备选配色方案（注释保留，方便切换测试）

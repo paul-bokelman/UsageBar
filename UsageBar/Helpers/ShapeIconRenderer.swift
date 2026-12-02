@@ -83,7 +83,7 @@ class ShapeIconRenderer {
     ///   - isMonochrome: 是否为单色模式
     ///   - button: 状态栏按钮（用于获取颜色）
     ///   - removeBackground: 是否移除背景填充
-    static func drawRoundedSquareWithPercentage(in rect: NSRect, state: UsageDisplayMode.State, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false) {
+    static func drawRoundedSquareWithPercentage(in rect: NSRect, state: UsageDisplayMode.State, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false) {
         // 配色按已用量、弧长与数字按显示口径，见 UsageDisplayMode.State
         let percentage = state.usedPercentage
         let displayedPercentage = state.displayedPercentage
@@ -203,6 +203,7 @@ class ShapeIconRenderer {
         }
 
         // 3. 绘制百分比文字
+        guard showsNumber else { return }
         let percentageText = "\(Int(displayedPercentage))"
         let percentageFontSize = scaledFontSize(forWidth: rect.width, percentage: displayedPercentage)
         let attributes: [NSAttributedString.Key: Any] = [
@@ -221,7 +222,7 @@ class ShapeIconRenderer {
     ///   - isMonochrome: 是否为单色模式
     ///   - button: 状态栏按钮（用于获取颜色）
     ///   - removeBackground: 是否移除背景填充
-    static func drawDiamondWithPercentage(in rect: NSRect, state: UsageDisplayMode.State, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false) {
+    static func drawDiamondWithPercentage(in rect: NSRect, state: UsageDisplayMode.State, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false) {
         // 配色按已用量、弧长与数字按显示口径，见 UsageDisplayMode.State
         let percentage = state.usedPercentage
         let displayedPercentage = state.displayedPercentage
@@ -394,6 +395,7 @@ class ShapeIconRenderer {
         }
 
         // 3. 绘制百分比文字（与Opus完全一致）
+        guard showsNumber else { return }
         let percentageText = "\(Int(displayedPercentage))"
         let percentageFontSize = scaledFontSize(forWidth: rect.width, percentage: displayedPercentage)
         let attributes: [NSAttributedString.Key: Any] = [
@@ -413,7 +415,7 @@ class ShapeIconRenderer {
     ///   - isMonochrome: 是否为单色模式
     ///   - button: 状态栏按钮（用于获取颜色）
     ///   - removeBackground: 是否移除背景填充
-    static func drawHexagonWithPercentage(center: NSPoint, size: CGFloat, state: UsageDisplayMode.State, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false, colorOverride: NSColor? = nil) {
+    static func drawHexagonWithPercentage(center: NSPoint, size: CGFloat, state: UsageDisplayMode.State, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false, colorOverride: NSColor? = nil) {
         // 配色按已用量、弧长与数字按显示口径，见 UsageDisplayMode.State
         let percentage = state.usedPercentage
         let displayedPercentage = state.displayedPercentage
@@ -527,6 +529,7 @@ class ShapeIconRenderer {
         }
 
         // 3. 绘制百分比文字
+        guard showsNumber else { return }
         let percentageText = "\(Int(displayedPercentage))"
         let percentageFontSize = size * (displayedPercentage >= 100 ? hexFontRatioAtFull : hexFontRatio)
         let attributes: [NSAttributedString.Key: Any] = [
@@ -548,13 +551,13 @@ class ShapeIconRenderer {
     ///   - button: 状态栏按钮
     ///   - removeBackground: 是否移除背景填充
     /// - Returns: 图标图像（边长为 canvasSize）
-    static func createVerticalRectangleIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false) -> NSImage {
+    static func createVerticalRectangleIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false) -> NSImage {
         let size = NSSize(width: canvasSize, height: canvasSize)
         let image = NSImage(size: size)
         image.lockFocus()
 
         let rect = drawingRect(in: size)
-        drawRoundedSquareWithPercentage(in: rect, state: state, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
+        drawRoundedSquareWithPercentage(in: rect, state: state, isMonochrome: isMonochrome, showsNumber: showsNumber, button: button, removeBackground: removeBackground)
 
         image.unlockFocus()
         image.isTemplate = isMonochrome
@@ -569,13 +572,13 @@ class ShapeIconRenderer {
     ///   - button: 状态栏按钮
     ///   - removeBackground: 是否移除背景填充
     /// - Returns: 图标图像（边长为 canvasSize）
-    static func createHorizontalRectangleIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false) -> NSImage {
+    static func createHorizontalRectangleIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false) -> NSImage {
         let size = NSSize(width: canvasSize, height: canvasSize)
         let image = NSImage(size: size)
         image.lockFocus()
 
         let rect = drawingRect(in: size)
-        drawDiamondWithPercentage(in: rect, state: state, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground)
+        drawDiamondWithPercentage(in: rect, state: state, isMonochrome: isMonochrome, showsNumber: showsNumber, button: button, removeBackground: removeBackground)
 
         image.unlockFocus()
         image.isTemplate = isMonochrome
@@ -590,14 +593,14 @@ class ShapeIconRenderer {
     ///   - button: 状态栏按钮
     ///   - removeBackground: 是否移除背景（默认false）
     /// - Returns: 图标图像（边长为 canvasSize）
-    static func createHexagonIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, button: NSStatusBarButton?, removeBackground: Bool = false, colorOverride: NSColor? = nil) -> NSImage {
+    static func createHexagonIcon(state: UsageDisplayMode.State, canvasSize: CGFloat, isMonochrome: Bool, showsNumber: Bool = true, button: NSStatusBarButton?, removeBackground: Bool = false, colorOverride: NSColor? = nil) -> NSImage {
         let size = NSSize(width: canvasSize, height: canvasSize)
         let image = NSImage(size: size)
         image.lockFocus()
 
         let center = NSPoint(x: size.width / 2, y: size.height / 2)
         let diameter = size.width * hexagonDiameterRatio
-        drawHexagonWithPercentage(center: center, size: diameter, state: state, isMonochrome: isMonochrome, button: button, removeBackground: removeBackground, colorOverride: colorOverride)
+        drawHexagonWithPercentage(center: center, size: diameter, state: state, isMonochrome: isMonochrome, showsNumber: showsNumber, button: button, removeBackground: removeBackground, colorOverride: colorOverride)
 
         image.unlockFocus()
         image.isTemplate = isMonochrome

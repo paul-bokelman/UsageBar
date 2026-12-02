@@ -56,6 +56,50 @@ enum IconStyleMode: String, CaseIterable, Codable {
 
 }
 
+/// Everything set per provider: its menu bar icons, its popover column, and its colors.
+/// Each provider has its own, so Claude can be colored while Codex is monochrome, or graph pace while Gemini shows rings.
+struct ProviderPreferences: Codable, Equatable {
+    // Menu bar
+    var style: IconStyleMode = .colorTranslucent
+    var content: IconDisplayMode = .percentageOnly
+    /// The number in the middle of each separate metric icon. Merged rings never draw one
+    var showsPercentage = true
+    /// Whether the 5-hour and weekly rings merge into one icon. Only matters while both show
+    var ringLayout: RingLayout = .separate
+
+    // Popover
+    var graph: GraphDisplayType = .ring
+    /// Pace graph: weekly windows count weekdays only
+    var paceWeekdaysOnly = false
+    /// Fill rings with what's left instead of what's used, in the popover and the menu bar alike
+    var showsRemaining = false
+    /// List limits in the popover even when they're hidden from the menu bar
+    var popoverShowsAllLimits = false
+
+    // Colors
+    var palette: LimitPalette = .brand
+    /// Custom base colors as `#RRGGBB`, keyed by `LimitType` raw value. Missing limits use their brand color
+    var customColors: [String: String] = [:]
+
+    init() {}
+
+    /// Missing keys fall back to the defaults, so fields added later don't wipe saved preferences
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = ProviderPreferences()
+        style = try container.decodeIfPresent(IconStyleMode.self, forKey: .style) ?? defaults.style
+        content = try container.decodeIfPresent(IconDisplayMode.self, forKey: .content) ?? defaults.content
+        showsPercentage = try container.decodeIfPresent(Bool.self, forKey: .showsPercentage) ?? defaults.showsPercentage
+        ringLayout = try container.decodeIfPresent(RingLayout.self, forKey: .ringLayout) ?? defaults.ringLayout
+        graph = try container.decodeIfPresent(GraphDisplayType.self, forKey: .graph) ?? defaults.graph
+        paceWeekdaysOnly = try container.decodeIfPresent(Bool.self, forKey: .paceWeekdaysOnly) ?? defaults.paceWeekdaysOnly
+        showsRemaining = try container.decodeIfPresent(Bool.self, forKey: .showsRemaining) ?? defaults.showsRemaining
+        popoverShowsAllLimits = try container.decodeIfPresent(Bool.self, forKey: .popoverShowsAllLimits) ?? defaults.popoverShowsAllLimits
+        palette = try container.decodeIfPresent(LimitPalette.self, forKey: .palette) ?? defaults.palette
+        customColors = try container.decodeIfPresent([String: String].self, forKey: .customColors) ?? defaults.customColors
+    }
+}
+
 // MARK: - Refresh Modes
 
 /// 刷新模式
@@ -265,22 +309,53 @@ class UserSettings: ObservableObject {
 
     // MARK: - 非敏感设置（存储在UserDefaults中）
 
-    /// 菜单栏图标显示模式
-    @Published var iconDisplayMode: IconDisplayMode {
+    /// Preferences per provider, stored as JSON keyed by provider raw value
+    @Published private(set) var providerPreferences: [ProviderType: ProviderPreferences] {
         didSet {
-            defaults.set(iconDisplayMode.rawValue, forKey: "iconDisplayMode")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
+            Self.save(providerPreferences, to: defaults)
+            // Flipping used/remaining animates the menu bar icon instead of redrawing it at once
+            // (see MenuBarUI.animateRemainingModeTransition), so it gets its own notification
+            for provider in ProviderType.allCases {
+                let was = oldValue[provider]?.showsRemaining ?? false
+                if preferences(for: provider).showsRemaining != was {
+                    NotificationCenter.default.post(name: .remainingModeToggled, object: nil, userInfo: ["provider": provider])
+                }
+            }
+            if Self.withoutRemaining(providerPreferences) != Self.withoutRemaining(oldValue) {
+                NotificationCenter.default.post(name: .settingsChanged, object: nil)
+            }
         }
     }
-    
-    /// 菜单栏图标样式模式
-    @Published var iconStyleMode: IconStyleMode {
-        didSet {
-            defaults.set(iconStyleMode.rawValue, forKey: "iconStyleMode")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
+
+    private static let providerPreferencesKey = "providerPreferences"
+
+    private static func save(_ preferences: [ProviderType: ProviderPreferences], to defaults: UserDefaults) {
+        let byRawValue = Dictionary(uniqueKeysWithValues: preferences.map { ($0.key.rawValue, $0.value) })
+        if let encoded = try? JSONEncoder().encode(byRawValue) {
+            defaults.set(encoded, forKey: providerPreferencesKey)
         }
     }
-    
+
+    private static func withoutRemaining(_ preferences: [ProviderType: ProviderPreferences]) -> [ProviderType: ProviderPreferences] {
+        preferences.mapValues { var copy = $0; copy.showsRemaining = false; return copy }
+    }
+
+    func preferences(for provider: ProviderType) -> ProviderPreferences {
+        providerPreferences[provider] ?? ProviderPreferences()
+    }
+
+    func setPreferences(_ preferences: ProviderPreferences, for provider: ProviderType) {
+        guard preferences != self.preferences(for: provider) else { return }
+        providerPreferences[provider] = preferences
+    }
+
+    /// Changes one provider's preferences in place
+    func updatePreferences(for provider: ProviderType, _ change: (inout ProviderPreferences) -> Void) {
+        var updated = preferences(for: provider)
+        change(&updated)
+        setPreferences(updated, for: provider)
+    }
+
     /// 菜单栏图标尺寸档位
     @Published var menuBarIconSize: MenuBarIconSize {
         didSet {
@@ -305,24 +380,6 @@ class UserSettings: ObservableObject {
         }
     }
     
-    /// 进度显示口径：false = 已用量填充，true = 余量填充
-    /// 由 Popover 点击切换（UsageDetailView.toggleRemainingMode），菜单栏图标跟着一起翻转，
-    /// 两处口径必须一致，否则同一时刻菜单栏说 90 而主界面说 10。
-    /// key 沿用 Popover 原来的 @AppStorage("showRemainingMode")，老用户的偏好直接继承。
-    @Published var showRemainingMode: Bool {
-        didSet {
-            // 赋同值也会走 didSet（如 resetToDefaults 重置成已是的 false）。
-            // 那时若照样发通知，菜单栏会播一段「从另一个口径切回来」的动画 ——
-            // 图标先跳到反态再弹回，观感像闪了一下
-            guard showRemainingMode != oldValue else { return }
-
-            defaults.set(showRemainingMode, forKey: "showRemainingMode")
-            // 专用通知而非 settingsChanged：后者会让菜单栏图标立即重画成终态，
-            // 切换动画就没得播了（见 MenuBarUI.animateRemainingModeTransition）
-            NotificationCenter.default.post(name: .remainingModeToggled, object: nil)
-        }
-    }
-
     /// Limits the user switched off. Everything with data shows unless it is in here, so new
     /// providers and new limit types appear without any setup.
     @Published var hiddenLimitTypes: Set<LimitType> {
@@ -332,35 +389,10 @@ class UserSettings: ObservableObject {
         }
     }
 
-    /// Whether the popover lists every limit (true) or only the ones shown in the menu bar (false)
-    @Published var popoverShowsAllLimits: Bool {
-        didSet {
-            defaults.set(popoverShowsAllLimits, forKey: "popoverShowsAllLimits")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
     func isLimitShown(_ type: LimitType) -> Bool { !hiddenLimitTypes.contains(type) }
 
     func setLimit(_ type: LimitType, shown: Bool) {
         if shown { hiddenLimitTypes.remove(type) } else { hiddenLimitTypes.insert(type) }
-    }
-
-    /// 图表显示类型（圆形/线性）
-    @Published var graphDisplayType: GraphDisplayType {
-        didSet {
-            defaults.set(graphDisplayType.rawValue, forKey: "graphDisplayType")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
-    }
-
-    /// 线性图的周限制时间轴是否只计工作日（周末不计入匀速节奏）
-    @Published var paceGraphWeekdaysOnly: Bool {
-        didSet {
-            // UserDefaults 键沿用旧名，换键等于把大家的开关重置掉
-            defaults.set(paceGraphWeekdaysOnly, forKey: "linearGraphWeekdaysOnly")
-            NotificationCenter.default.post(name: .settingsChanged, object: nil)
-        }
     }
 
     /// 开机启动的注册/注销/状态同步都在 LaunchAtLoginManager 里，这里只做门面转发。
@@ -406,20 +438,27 @@ class UserSettings: ObservableObject {
     private init() {
         // MARK: - 从UserDefaults加载非敏感设置
 
-        if let modeString = defaults.string(forKey: "iconDisplayMode"),
-           let mode = IconDisplayMode(rawValue: modeString) {
-            self.iconDisplayMode = mode
+        // Menu bar and popover options used to be one setting for every provider; each provider starts
+        // from them. "providerIconStyles" held the menu bar half in builds before the popover moved too.
+        // Only what's actually saved: launch arguments (screenshots) show up in UserDefaults too,
+        // and migrating those would overwrite the real preferences
+        let persisted = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) } ?? [:]
+        var preferences: [ProviderType: ProviderPreferences]
+        if let data = defaults.data(forKey: Self.providerPreferencesKey) ?? defaults.data(forKey: "providerIconStyles"),
+           let byRawValue = try? JSONDecoder().decode([String: ProviderPreferences].self, from: data) {
+            preferences = Dictionary(uniqueKeysWithValues: byRawValue.compactMap { key, value in
+                ProviderType(rawValue: key).map { ($0, value) }
+            })
         } else {
-            self.iconDisplayMode = .percentageOnly
+            var legacy = ProviderPreferences()
+            legacy.style = (persisted["iconStyleMode"] as? String).flatMap(IconStyleMode.init(rawValue:)) ?? legacy.style
+            legacy.content = (persisted["iconDisplayMode"] as? String).flatMap(IconDisplayMode.init(rawValue:)) ?? legacy.content
+            preferences = Dictionary(uniqueKeysWithValues: ProviderType.allCases.map { ($0, legacy) })
         }
-        
-        if let styleString = defaults.string(forKey: "iconStyleMode"),
-           let style = IconStyleMode(rawValue: styleString) {
-            self.iconStyleMode = style
-        } else {
-            self.iconStyleMode = .colorTranslucent  // 默认彩色通透
-        }
-        
+        defaults.removeObject(forKey: "providerIconStyles")
+        defaults.removeObject(forKey: "iconStyleMode")
+        defaults.removeObject(forKey: "iconDisplayMode")
+
         if let sizeString = defaults.string(forKey: "menuBarIconSize"),
            let size = MenuBarIconSize(rawValue: sizeString) {
             self.menuBarIconSize = size
@@ -438,39 +477,43 @@ class UserSettings: ObservableObject {
         let savedRefreshInterval = defaults.integer(forKey: "refreshInterval")
         self.refreshInterval = savedRefreshInterval > 0 ? savedRefreshInterval : 180 // 默认3分钟
         
-        // 进度显示口径，默认展示已用量（缺键时 bool(forKey:) 返回 false，正是所需默认值）
-        self.showRemainingMode = defaults.bool(forKey: "showRemainingMode")
-
         // Visibility. Migrates the old smart/custom display mode: custom kept only the checked
         // limits, so everything else becomes hidden; "custom applies to menu bar only" meant the
         // popover listed everything.
         if let rawValues = defaults.array(forKey: "hiddenLimitTypes") as? [String] {
             self.hiddenLimitTypes = Set(rawValues.compactMap { LimitType(rawValue: $0) })
-            self.popoverShowsAllLimits = defaults.bool(forKey: "popoverShowsAllLimits")
         } else {
             let wasCustom = defaults.string(forKey: "displayMode") == "custom"
             let checked = Set((defaults.array(forKey: "customDisplayTypes") as? [String] ?? []).compactMap { LimitType(rawValue: $0) })
             let hidden = wasCustom ? Set(LimitType.allCases).subtracting(checked) : []
             let showsAll = wasCustom && defaults.bool(forKey: "customDisplayMenuBarOnly")
             self.hiddenLimitTypes = hidden
-            self.popoverShowsAllLimits = showsAll
             defaults.set(hidden.map(\.rawValue), forKey: "hiddenLimitTypes")
-            defaults.set(showsAll, forKey: "popoverShowsAllLimits")
+            if showsAll {
+                for provider in ProviderType.allCases { preferences[provider, default: ProviderPreferences()].popoverShowsAllLimits = true }
+            }
             for key in ["displayMode", "customDisplayTypes", "customDisplayMenuBarOnly", "appearance", "timeFormatPreference"] {
                 defaults.removeObject(forKey: key)
             }
         }
 
-        // 加载图表显示类型，默认为圆形
-        if let typeString = defaults.string(forKey: "graphDisplayType"),
-           let type = GraphDisplayType(rawValue: typeString) {
-            self.graphDisplayType = type
-        } else {
-            self.graphDisplayType = .ring
+        // The popover's options were global until they moved into each provider's preferences
+        let legacyPopover: [(key: String, apply: (inout ProviderPreferences) -> Void)] = [
+            ("graphDisplayType", { $0.graph = (persisted["graphDisplayType"] as? String).flatMap(GraphDisplayType.init(rawValue:)) ?? .ring }),
+            ("linearGraphWeekdaysOnly", { $0.paceWeekdaysOnly = persisted["linearGraphWeekdaysOnly"] as? Bool ?? false }),
+            ("showRemainingMode", { $0.showsRemaining = persisted["showRemainingMode"] as? Bool ?? false }),
+            ("popoverShowsAllLimits", { $0.popoverShowsAllLimits = persisted["popoverShowsAllLimits"] as? Bool ?? false }),
+        ]
+        for (key, apply) in legacyPopover where persisted[key] != nil {
+            for provider in ProviderType.allCases {
+                var updated = preferences[provider] ?? ProviderPreferences()
+                apply(&updated)
+                preferences[provider] = updated
+            }
+            defaults.removeObject(forKey: key)
         }
-
-        // 线性图仅工作日，默认关闭（按自然时间计算）
-        self.paceGraphWeekdaysOnly = defaults.bool(forKey: "linearGraphWeekdaysOnly")
+        Self.save(preferences, to: defaults)
+        self.providerPreferences = preferences
 
         // 开机启动状态的加载已搬进 LaunchAtLoginManager.init()
 
@@ -478,6 +521,26 @@ class UserSettings: ObservableObject {
         // AccountStore / LaunchAtLoginManager 各自的 init()；
         // 这里只需转发它们的 objectWillChange，让 @ObservedObject var settings =
         // UserSettings.shared 的 SwiftUI 视图在这些子对象变化时也能收到刷新。
+        #if DEBUG
+        // Screenshots (scripts/render-screenshots.sh) set every provider's look from the command line;
+        // assigning in init skips didSet, so nothing is saved
+        if DemoMode.isActive {
+            let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+            for provider in ProviderType.allCases {
+                var look = providerPreferences[provider] ?? ProviderPreferences()
+                if let raw = arguments["iconStyleMode"] as? String, let style = IconStyleMode(rawValue: raw) { look.style = style }
+                if let raw = arguments["iconDisplayMode"] as? String, let content = IconDisplayMode(rawValue: raw) { look.content = content }
+                if let raw = arguments["iconRingLayout"] as? String, let layout = RingLayout(rawValue: raw) { look.ringLayout = layout }
+                if arguments["iconShowsPercentage"] != nil { look.showsPercentage = defaults.bool(forKey: "iconShowsPercentage") }
+                if let raw = arguments["graphDisplayType"] as? String, let graph = GraphDisplayType(rawValue: raw) { look.graph = graph }
+                if arguments["showRemainingMode"] != nil { look.showsRemaining = defaults.bool(forKey: "showRemainingMode") }
+                if arguments["popoverShowsAllLimits"] != nil { look.popoverShowsAllLimits = defaults.bool(forKey: "popoverShowsAllLimits") }
+                if let raw = arguments["iconPalette"] as? String, let palette = LimitPalette(rawValue: raw) { look.palette = palette }
+                providerPreferences[provider] = look
+            }
+        }
+        #endif
+
         for publisher in [accountStore.objectWillChange, launchAtLoginManager.objectWillChange] {
             publisher
                 .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -517,16 +580,11 @@ class UserSettings: ObservableObject {
     /// 重置为默认设置
     /// 只重置非敏感设置，不影响认证信息
     func resetToDefaults() {
-        iconDisplayMode = .percentageOnly
-        iconStyleMode = .colorTranslucent
+        providerPreferences = [:]
         menuBarIconSize = .medium
         refreshMode = .smart
         refreshInterval = 180  // 固定模式默认3分钟
-        showRemainingMode = false
         hiddenLimitTypes = []
-        popoverShowsAllLimits = false
-        graphDisplayType = .ring
-        paceGraphWeekdaysOnly = false
 
         // 重置智能模式状态
         lastUtilization = nil
@@ -658,11 +716,12 @@ class UserSettings: ObservableObject {
     // MARK: - Display Logic
 
     /// Limits to draw, in display order: every limit with data that the user hasn't hidden.
-    /// The popover ignores the hidden set when `popoverShowsAllLimits` is on.
+    /// The popover ignores the hidden set for providers with `popoverShowsAllLimits` on.
     func getActiveDisplayTypes(usageData: UsageData?, codexUsageData: CodexUsageData? = nil, geminiUsageData: GeminiUsageData? = nil, forMenuBar: Bool = false) -> [LimitType] {
         let available = Self.availableLimitTypes(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData)
-        if !forMenuBar && popoverShowsAllLimits { return available }
-        return available.filter(isLimitShown)
+        return available.filter { type in
+            isLimitShown(type) || (!forMenuBar && preferences(for: type.provider).popoverShowsAllLimits)
+        }
     }
 
     /// Every limit the providers currently report, in display order
@@ -691,10 +750,19 @@ class UserSettings: ObservableObject {
         return types
     }
 
-    /// Color needs at least one metric to tint; with everything hidden the icon falls back to monochrome
-    func canUseColoredTheme(usageData: UsageData?) -> Bool {
-        !getActiveDisplayTypes(usageData: usageData, forMenuBar: true).isEmpty
+    /// Color needs at least one metric to tint; a provider with all its limits hidden falls back to monochrome
+    func canUseColoredTheme(for provider: ProviderType, usageData: UsageData?, codexUsageData: CodexUsageData?, geminiUsageData: GeminiUsageData?) -> Bool {
+        getActiveDisplayTypes(usageData: usageData, codexUsageData: codexUsageData, geminiUsageData: geminiUsageData, forMenuBar: true)
+            .contains { $0.provider == provider }
     }
+
+    /// The 5-hour/weekly pairs the merged ring layouts fold into one icon
+    static let ringPairs: [(outer: LimitType, inner: LimitType)] = [
+        (.fiveHour, .sevenDay),
+        (.codexPrimary, .codexSecondary),
+        (.geminiFiveHour, .geminiWeekly),
+        (.antigravityThirdPartyFiveHour, .antigravityThirdPartyWeekly),
+    ]
 }
 
 // MARK: - Notification Names

@@ -55,8 +55,8 @@ final class SettingsTabsController: NSTabViewController {
     }
 }
 
-/// One pane at the window's fixed width. Provider panes size to their content; General is the
-/// one pane that can outgrow a laptop screen, so it gets a fixed height and scrolls.
+/// One pane at the window's fixed width. Short panes (About, a provider before sign-in) size to
+/// their content; General and connected providers outgrow a laptop screen, so they get a fixed height and scroll.
 private struct SettingsPaneView: View {
     static let width: CGFloat = 520
     static let maxHeight: CGFloat = 620
@@ -64,13 +64,19 @@ private struct SettingsPaneView: View {
     let pane: SettingsPane
     @ObservedObject var data: DataRefreshManager
     weak var button: NSStatusBarButton?
+    @ObservedObject private var settings = UserSettings.shared
 
     var body: some View {
         if let provider = pane.provider {
-            ProviderPane(provider: provider, data: data)
-                .scrollDisabled(true)
-                .frame(width: Self.width)
-                .fixedSize(horizontal: false, vertical: true)
+            if settings.hasAccounts(for: provider) {
+                ProviderPane(provider: provider, data: data, button: button)
+                    .frame(width: Self.width, height: Self.maxHeight)
+            } else {
+                ProviderPane(provider: provider, data: data, button: button)
+                    .scrollDisabled(true)
+                    .frame(width: Self.width)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } else if pane == .about {
             AboutPane()
                 .scrollDisabled(true)

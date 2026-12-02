@@ -227,7 +227,7 @@ extension PaceGraphView {
     ) {
         self.isRefreshing = isRefreshing
         self.showRemainingMode = showRemainingMode
-        self.weekdaysOnly = UserSettings.shared.paceGraphWeekdaysOnly
+        self.weekdaysOnly = UserSettings.shared.preferences(for: .claude).paceWeekdaysOnly
         guard let data = usageData else {
             self.points = nil
             return
@@ -286,7 +286,7 @@ extension PaceGraphView {
     ) {
         self.isRefreshing = isRefreshing
         self.showRemainingMode = showRemainingMode
-        self.weekdaysOnly = UserSettings.shared.paceGraphWeekdaysOnly
+        self.weekdaysOnly = UserSettings.shared.preferences(for: .codex).paceWeekdaysOnly
         guard let data = codexUsageData else {
             self.points = nil
             return
@@ -320,7 +320,7 @@ extension PaceGraphView {
     ) {
         self.isRefreshing = isRefreshing
         self.showRemainingMode = showRemainingMode
-        self.weekdaysOnly = UserSettings.shared.paceGraphWeekdaysOnly
+        self.weekdaysOnly = UserSettings.shared.preferences(for: .gemini).paceWeekdaysOnly
         guard let data = geminiUsageData else {
             self.points = nil
             return
@@ -346,7 +346,7 @@ extension PaceGraphView {
             case .antigravityThirdPartyWeekly:
                 return data.thirdPartyWeekly.map {
                     Point(type: type, percentage: $0.percentage, resetsAt: $0.resetsAt,
-                          color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage))
+                          color: UsageColorScheme.antigravityThirdPartyColorSwiftUI($0.percentage, weekly: true))
                 }
             default:
                 return nil

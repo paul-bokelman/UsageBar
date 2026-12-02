@@ -75,11 +75,22 @@ struct UsageDetailView: View {
     // 标题旁小叹号的说明当前为哪个 Provider 弹出；nil 表示未显示
     @State private var staleDataDetailProvider: ProviderType?
     // 显示模式切换（false: 已用量填充, true: 余量填充）
-    // 真值存放在 UserSettings.showRemainingMode —— 菜单栏图标渲染读的是那一份。
+    // Per provider; the truth lives in UserSettings preferences (`showsRemaining`), which the menu bar reads.
     // 这里仍保留一份 @State，是为了让 popover 的切换动画走视图本地状态：
     // 若改成观察 UserSettings，它任何一个 @Published 变动都会重建整个 popover，
     // 正是本文件其它地方（如 TimelineView 那处注释）刻意避开的开销。
-    @State private var showRemainingMode = UserSettings.shared.showRemainingMode
+    @State private var remainingModes = UsageDetailView.storedRemainingModes()
+
+    /// Claude's column; Codex and Gemini get bindings to their own entry
+    private var showRemainingMode: Bool { remainingModes[.claude] ?? false }
+
+    private static func storedRemainingModes() -> [ProviderType: Bool] {
+        Dictionary(uniqueKeysWithValues: ProviderType.allCases.map { ($0, UserSettings.shared.preferences(for: $0).showsRemaining) })
+    }
+
+    private func remainingBinding(_ provider: ProviderType) -> Binding<Bool> {
+        Binding(get: { remainingModes[provider] ?? false }, set: { remainingModes[provider] = $0 })
+    }
     
     // MARK: - Body
 
@@ -254,7 +265,7 @@ struct UsageDetailView: View {
             VStack(spacing: 15) {
                 // 根据用户设置选择圆环图或节奏图
                 Group {
-                    switch UserSettings.shared.graphDisplayType {
+                    switch UserSettings.shared.preferences(for: .claude).graph {
                     case .ring:
                         // 圆形进度条
                         ZStack {
@@ -344,7 +355,7 @@ struct UsageDetailView: View {
                 }
                 .onLongPressGesture(minimumDuration: 3.0) {
                     // 长按圆环切换动画类型（仅圆环图有效）
-                    guard UserSettings.shared.graphDisplayType == .ring else { return }
+                    guard UserSettings.shared.preferences(for: .claude).graph == .ring else { return }
                     let allTypes = LoadingAnimationType.allCases
                     let currentIndex = allTypes.firstIndex(of: claudeAnimationType) ?? 0
                     let nextIndex = (currentIndex + 1) % allTypes.count
@@ -382,7 +393,7 @@ struct UsageDetailView: View {
                         }
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            toggleRemainingMode()
+                            toggleRemainingMode(.claude)
                         }
                     } else if activeTypes.count == 1 {
                         let singleType = activeTypes.first!
@@ -406,13 +417,13 @@ struct UsageDetailView: View {
                                     icon: "calendar",
                                     title: L.Usage.sevenDayLimit,
                                     value: sevenDay.formattedResetsInDays,
-                                    tintColor: .purple
+                                    tintColor: UsageColorScheme.paletteColorSwiftUI(.sevenDay, percentage: 0, opacity: 1) ?? .purple
                                 )
                                 InfoRow(
                                     icon: "calendar.badge.clock",
                                     title: L.Usage.resetDate,
                                     value: sevenDay.formattedResetDateLong,
-                                    tintColor: .purple
+                                    tintColor: UsageColorScheme.paletteColorSwiftUI(.sevenDay, percentage: 0, opacity: 1) ?? .purple
                                 )
                             }
                         }
@@ -552,12 +563,12 @@ struct UsageDetailView: View {
         if let codex {
             CodexColumnView(
                 codexUsageData: codex,
-                showRemainingMode: $showRemainingMode,
+                showRemainingMode: remainingBinding(.codex),
                 refreshState: refreshState,
                 animationType: $codexAnimationType,
                 onRefresh: { onMenuAction?(.refreshCodex) },
                 onAnimationHint: { showAnimationHint($0, provider: .codex) },
-                onToggleRemainingMode: toggleRemainingMode
+                onToggleRemainingMode: { toggleRemainingMode(.codex) }
             )
         } else if let error = codexErrorMessage {
             VStack(spacing: 12) {
@@ -636,12 +647,12 @@ struct UsageDetailView: View {
         if let gemini = geminiUsageData {
             GeminiColumnView(
                 geminiUsageData: gemini,
-                showRemainingMode: $showRemainingMode,
+                showRemainingMode: remainingBinding(.gemini),
                 refreshState: refreshState,
                 animationType: $geminiAnimationType,
                 onRefresh: { onMenuAction?(.refreshGemini) },
                 onAnimationHint: { showAnimationHint($0, provider: .gemini) },
-                onToggleRemainingMode: toggleRemainingMode
+                onToggleRemainingMode: { toggleRemainingMode(.gemini) }
             )
         } else if let error = geminiErrorMessage {
             VStack(spacing: 12) {
@@ -770,7 +781,7 @@ struct UsageDetailView: View {
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 // 关闭期间菜单栏侧若有改动，重新打开时对齐回来
-                showRemainingMode = UserSettings.shared.showRemainingMode
+                remainingModes = UsageDetailView.storedRemainingModes()
             }
         }
         .onChange(of: staleDataDetailProvider) { provider in
@@ -818,12 +829,13 @@ struct UsageDetailView: View {
         staleDataDetailProvider = staleDataDetailProvider == provider ? nil : provider
     }
 
-    private func toggleRemainingMode() {
+    private func toggleRemainingMode(_ provider: ProviderType) {
+        let next = !(remainingModes[provider] ?? false)
         withAnimation(UsageRingDisplay.toggleAnimation) {
-            showRemainingMode.toggle()
+            remainingModes[provider] = next
         }
-        // 写回 settings：持久化，同时它的 didSet 会 post .remainingModeToggled，
-        // MenuBarManager 收到后让菜单栏图标沿同一条 spring 曲线过渡过去
-        UserSettings.shared.showRemainingMode = showRemainingMode
+        // Saved per provider; the didSet posts .remainingModeToggled, and MenuBarManager animates
+        // that provider's menu bar icons along the same spring
+        UserSettings.shared.updatePreferences(for: provider) { $0.showsRemaining = next }
     }
 }
