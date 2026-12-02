@@ -7,6 +7,30 @@
     <description>UsageBar releases</description>
     <language>en</language>
     <item>
+      <title>Version 1.1.0</title>
+      <pubDate>Wed, 02 Dec 2026 21:31:50 GMT</pubDate>
+      <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.1.0</link>
+      <sparkle:version>1.1.0</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[
+Make each provider's icons look the way you want.
+
+### New
+
+- **Merged rings.** Show a provider's 5-hour and weekly limits as one icon: two rings, one inside the other, or a ring around a filling pie. Pick it under Layout in the provider's Settings tab.
+- **Colors per provider.** Rings now use each provider's brand colors. Switch to the classic palette, or choose Custom to pick your own color for any limit with the color picker or a hex code. Colors still deepen as a limit runs low.
+- **Settings per provider.** Style, what the icon shows, the popover's graph, Show remaining and Include hidden limits are now set for each provider in its own tab. Your current choices carry over to every provider.
+- **Hide the numbers.** Turn off Show percentage to keep just the rings.
+
+### Improved
+
+- Clicking a popover column to switch between used and remaining now flips only that provider.
+- Provider tabs in Settings are more compact and scroll when there's more to show.
+]]></description>
+      <enclosure url="https://github.com/paul-bokelman/UsageBar/releases/download/v1.1.0/UsageBar.dmg" type="application/octet-stream" sparkle:edSignature="C35nuL96oXNt4Qu3x6phfdwfdWPt9H83ni6izvcnsOqPxF6eM9B+ZJbzxoPQb4r7MwJdYHk86rMyuckJgrMvDg==" length="3080683"/>
+    </item>
+    <item>
       <title>Version 1.0.0</title>
       <pubDate>Tue, 01 Dec 2026 01:36:42 GMT</pubDate>
       <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.0.0</link>
