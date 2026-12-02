@@ -6,6 +6,8 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Added
 - **Merged ring layouts.** A provider's 5-hour and weekly limits can share one icon: Two Rings (weekly on an inner ring) or Ring + Pie (weekly fills the middle as a pie). Each 5-hour/weekly pair merges (Gemini and Antigravity's Claude/GPT pool separately); other limits keep their own icons. Merged icons carry no number. `RingPairing` holds the pairing logic, covered by tests.
 - **Show percentage** switch: hides the number inside each metric icon.
