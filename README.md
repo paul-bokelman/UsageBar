@@ -29,6 +29,8 @@
 
 Each provider gets a group of rings in the menu bar: the 5-hour window, the weekly window, and per-model weekly limits. They fill up and change color as you get closer to a limit.
 
+Each provider has its own look: merge its 5-hour and weekly rings into one icon, hide the numbers, and use its brand colors, the classic palette, or your own.
+
 <p align="center">
   <img src="docs/images/menubar-styles.png" width="760" alt="Menu bar styles: rings, logos with rings, and monochrome">
 </p>
