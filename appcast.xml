@@ -7,6 +7,27 @@
     <description>UsageBar releases</description>
     <language>en</language>
     <item>
+      <title>Version 1.2.0</title>
+      <pubDate>Tue, 15 Dec 2026 04:13:34 GMT</pubDate>
+      <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.2.0</link>
+      <sparkle:version>1.2.0</sparkle:version>
+      <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[
+Get back in quickly when a sign-in expires.
+
+### New
+
+- **Sign in again in one click.** When your Claude or Codex session expires, the popover's Sign In Again button opens the sign-in page in your browser. The account in Settings also shows "Session expired" with a refresh button beside it. For Gemini, the button opens Antigravity.
+- **Sign In Again in the account menu.** Renew a Claude or Codex account whenever you like, without removing it first.
+
+### Fixed
+
+- Signing in again to a Claude account keeps the name you gave it.
+]]></description>
+      <enclosure url="https://github.com/paul-bokelman/UsageBar/releases/download/v1.2.0/UsageBar.dmg" type="application/octet-stream" sparkle:edSignature="lGHjaAHUTchD5pBshi/QZmLfWZlkyzUG/b8PEncA211SZh1dIDP4wnZC/w0vyb9SI6S+q31/OH+7i6Pc9IXpDg==" length="3095202"/>
+    </item>
+    <item>
       <title>Version 1.1.0</title>
       <pubDate>Wed, 02 Dec 2026 21:31:50 GMT</pubDate>
       <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.1.0</link>
