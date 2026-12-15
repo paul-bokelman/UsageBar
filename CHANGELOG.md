@@ -6,6 +6,8 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Added
 - **Sign in again from Settings.** When a provider rejects the current account, its row shows "Session expired" with a refresh button that opens the browser sign-in (Antigravity for Gemini). Claude and Codex account menus always offer Sign In Again. `DataRefreshManager.needsSignIn` tracks which providers need it.
 
