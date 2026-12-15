@@ -27,7 +27,7 @@ enum L {
         static var sevenDayLimit: String { localized("usage.seven_day_limit") }
         static var resetDate: String { localized("usage.reset_date") }
         static var codexTitle: String { localized("usage.codex_title") }
-        static var codexRelogin: String { localized("usage.codex_relogin") }
+        static var signInAgain: String { localized("usage.sign_in_again") }
         static var geminiTitle: String { localized("usage.gemini_title") }
         static var geminiRelogin: String { localized("usage.gemini_relogin") }
         static var geminiSignedOut: String { localized("gemini.error.signed_out") }

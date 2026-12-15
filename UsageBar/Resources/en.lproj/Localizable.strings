@@ -16,7 +16,7 @@
 "usage.seven_day_limit" = "7-Day Limit";
 "usage.reset_date" = "Reset Date";
 "usage.codex_title" = "Codex Usage";
-"usage.codex_relogin" = "Sign In Again";
+"usage.sign_in_again" = "Sign In Again";
 
 // MARK: - Settings - Tabs
 
@@ -45,7 +45,7 @@
 // MARK: - Error Messages
 "error.invalid_url" = "Invalid URL";
 "error.no_data" = "No data received";
-"error.session_expired" = "Session expired, please reconfigure in settings";
+"error.session_expired" = "Session expired. Sign in again to see your usage.";
 "error.cloudflare_blocked" = "Request blocked by security system. Please visit claude.ai in browser to confirm you're not a robot, then try again.";
 "error.no_credentials" = "Please configure authentication information in settings first";
 "error.network_failed" = "Network request failed. Please check your internet connection.";

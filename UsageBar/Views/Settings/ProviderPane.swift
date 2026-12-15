@@ -287,6 +287,8 @@ struct ProviderPane: View {
     @ViewBuilder
     private func accountRow(_ account: Account) -> some View {
         let isCurrent = account.id == currentAccount?.id
+        // Only the current account is fetched, so only it can be known to have expired
+        let needsSignIn = isCurrent && data.needsSignIn.contains(provider)
         HStack(spacing: 10) {
             Monogram(name: account.displayName, tint: isCurrent ? .accentColor : .gray)
             if renaming == account.id {
@@ -303,7 +305,11 @@ struct ProviderPane: View {
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.displayName)
-                    if account.alias?.isEmpty == false {
+                    if needsSignIn {
+                        Text("Session expired")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else if account.alias?.isEmpty == false {
                         Text(account.organizationName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -314,6 +320,13 @@ struct ProviderPane: View {
                     Image(systemName: "checkmark")
                         .foregroundStyle(.tint)
                         .fontWeight(.semibold)
+                }
+                if needsSignIn {
+                    Button(signInAgainTitle, systemImage: "arrow.clockwise", action: signInAgain)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.orange)
+                        .help(signInAgainTitle)
                 }
                 accountMenu(account)
             }
@@ -350,11 +363,14 @@ struct ProviderPane: View {
             renaming = account.id
         }
         if provider == .gemini {
-            Button("Open Antigravity") { GeminiAPIService.shared.openAntigravity() }
-        } else if !account.organizationId.isEmpty {
-            Button("Copy Organization ID") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(account.organizationId, forType: .string)
+            Button(signInAgainTitle, action: signInAgain)
+        } else {
+            Button(signInAgainTitle, action: signInAgain)
+            if !account.organizationId.isEmpty {
+                Button("Copy Organization ID") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(account.organizationId, forType: .string)
+                }
             }
         }
         Divider()
@@ -384,6 +400,20 @@ struct ProviderPane: View {
         case .claude: WebLoginWindowManager.shared.showLoginWindow()
         case .codex: WebLoginWindowManager.shared.showCodexLoginWindow()
         case .gemini: GeminiAPIService.shared.connectInteractively()
+        }
+    }
+
+    private var signInAgainTitle: String {
+        provider == .gemini ? "Open Antigravity" : "Sign In Again…"
+    }
+
+    /// Renews an existing account: same browser sign-in as adding one, which updates the matching account in place.
+    /// Gemini's sign-in belongs to Antigravity, so that opens instead.
+    private func signInAgain() {
+        if provider == .gemini {
+            GeminiAPIService.shared.openAntigravity()
+        } else {
+            signIn()
         }
     }
 

@@ -49,6 +49,9 @@ final class DataRefreshManager: ObservableObject {
     @Published var geminiErrorMessage: String?
     /// Whether geminiErrorMessage needs the user to sign in again
     @Published var geminiErrorRequiresAuthAction = false
+    /// Providers whose current account was rejected and can only recover by signing in again.
+    /// Unlike the error messages this isn't cleared while a retry is in flight, so the UI doesn't flicker.
+    @Published private(set) var needsSignIn: Set<ProviderType> = []
     /// 刷新状态管理器
     let refreshState = RefreshState()
 
@@ -772,6 +775,7 @@ final class DataRefreshManager: ObservableObject {
     /// cookie 账户在三级刷新链全部失败后到达这里；OAuth 账户在续期失败、access_token 也已不可用时到达
     private func markCodexNeedsRelogin() {
         codexNeedsRelogin = true
+        needsSignIn.insert(.codex)
         codexErrorMessage = UsageError.sessionExpired.localizedDescription
         codexErrorRequiresAuthAction = true
         clearCodexUsageState(clearError: false)
@@ -782,6 +786,7 @@ final class DataRefreshManager: ObservableObject {
     /// 通知去重状态按账号隔离，切换账号时保留，删除账号时再由 UserSettings 精准清理。
     /// 限流按 token 计，新账号不继承旧账号的失败退避。
     func handleAccountChanged(provider: ProviderType?) {
+        if let provider { needsSignIn.remove(provider) } else { needsSignIn.removeAll() }
         switch provider {
         case .claude:
             errorMessage = nil
@@ -922,6 +927,7 @@ final class DataRefreshManager: ObservableObject {
 
     /// 记录一次拉取失败，不可退避的错误直接忽略
     private func recordFetchFailure(_ error: Error, for provider: ProviderType) {
+        if requiresAuthAction(error) { needsSignIn.insert(provider) }
         guard let failure = backoffFailure(for: error) else { return }
         let next = UsageFetchBackoffPolicy.recordFailure(
             state: backoffState(for: provider),
@@ -937,6 +943,7 @@ final class DataRefreshManager: ObservableObject {
     /// 记录一次拉取成功：更新最后成功时间，并清除失败退避
     private func recordFetchSuccess(for provider: ProviderType) {
         refreshState.lastSuccessAt[provider] = Date()
+        if needsSignIn.contains(provider) { needsSignIn.remove(provider) }
         let state = backoffState(for: provider)
         guard state != .initial else { return }
         AppLog.event(.refresh, "\(provider.displayName) fetch succeeded after \(state.consecutiveFailures) failure(s); backoff cleared")

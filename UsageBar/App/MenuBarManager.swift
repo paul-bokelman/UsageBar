@@ -96,6 +96,9 @@ final class MenuBarManager {
         case .account(let provider):
             closePopover()
             openSettingsWindow(pane: SettingsPane(provider: provider))
+        case .claudeRelogin:
+            closePopover()
+            WebLoginWindowManager.shared.showLoginWindow()
         case .codexRelogin:
             closePopover()
             WebLoginWindowManager.shared.showCodexLoginWindow()

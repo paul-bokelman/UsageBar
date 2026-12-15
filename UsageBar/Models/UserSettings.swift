@@ -639,7 +639,8 @@ class UserSettings: ObservableObject {
 
     /// 添加新账户
     /// - Parameter account: 要添加的账户
-    func addAccount(_ account: Account) {
+    @discardableResult
+    func addAccount(_ account: Account) -> Account {
         accountStore.addAccount(account)
     }
 

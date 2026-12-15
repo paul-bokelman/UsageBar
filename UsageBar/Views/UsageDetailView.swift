@@ -61,6 +61,7 @@ struct UsageDetailView: View {
         case account(ProviderType)
         case refresh
         case refreshClaude
+        case claudeRelogin
         case refreshCodex
         case codexRelogin
         case refreshGemini
@@ -243,8 +244,18 @@ struct UsageDetailView: View {
 
                 // 操作按钮组
                 HStack(spacing: 12) {
-                    // 如果是认证信息错误，显示设置按钮
-                    if errorRequiresAuthAction {
+                    if data.needsSignIn.contains(.claude) {
+                        // Signed in before but rejected now: go straight to the browser sign-in
+                        Button(action: { onMenuAction?(.claudeRelogin) }) {
+                            Label(L.Usage.signInAgain, systemImage: "arrow.counterclockwise.circle.fill")
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 8)
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .cornerRadius(8)
+                        }
+                        .buttonStyle(.plain)
+                    } else if errorRequiresAuthAction {
                         Button(action: {
                             onMenuAction?(.account(.claude))
                         }) {
@@ -585,7 +596,7 @@ struct UsageDetailView: View {
                     Button(action: {
                         onMenuAction?(.codexRelogin)
                     }) {
-                        Label(L.Usage.codexRelogin, systemImage: "arrow.counterclockwise.circle.fill")
+                        Label(L.Usage.signInAgain, systemImage: "arrow.counterclockwise.circle.fill")
                             .padding(.horizontal, 20)
                             .padding(.vertical, 8)
                             .background(Color.blue)

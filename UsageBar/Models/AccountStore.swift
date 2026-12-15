@@ -167,28 +167,31 @@ final class AccountStore: ObservableObject {
         }
     }
 
-    /// 添加新账户
-    /// - Parameter account: 要添加的账户
-    /// - Returns: 是否是第一个 Claude 账户（调用方可据此触发额外的一次性初始化逻辑）
+    /// Adds a Claude account, or renews the stored one when the same organization signs in again
+    /// (keeping its id and alias).
+    /// - Returns: the stored account
     @discardableResult
-    func addAccount(_ account: Account) -> Bool {
-        // 检查是否已存在相同 organizationId 的账户
-        if accounts.contains(where: { $0.organizationId == account.organizationId }) {
-            AppLog.event(.settings, "Account already exists; skipping: \(account.displayName)")
-            return false
+    func addAccount(_ account: Account) -> Account {
+        if !account.organizationId.isEmpty,
+           let index = accounts.firstIndex(where: { $0.organizationId == account.organizationId }) {
+            accounts[index].sessionKey = account.sessionKey
+            accounts[index].organizationName = account.organizationName
+            let stored = accounts[index]
+            AppLog.event(.settings, "Renewed Claude account: \(stored.displayName)")
+            if stored.id == currentAccount?.id {
+                postAccountChanged(provider: .claude)
+            }
+            return stored
         }
-        let wasFirstClaudeAccount = accounts.isEmpty
-        accounts.append(account)
-        // 如果是第一个账户，自动设为当前账户
-        if accounts.count == 1 {
-            currentAccountId = account.id
-        }
-        AppLog.event(.settings, "Added Claude account: \(account.displayName)")
 
-        if wasFirstClaudeAccount {
+        let isFirstAccount = accounts.isEmpty
+        accounts.append(account)
+        AppLog.event(.settings, "Added Claude account: \(account.displayName)")
+        if isFirstAccount {
+            currentAccountId = account.id
             postAccountChanged(provider: .claude)
         }
-        return wasFirstClaudeAccount
+        return account
     }
 
     /// 删除账户

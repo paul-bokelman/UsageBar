@@ -211,12 +211,6 @@ final class ClaudeOAuthCoordinator: ObservableObject {
         // organizationId 用组织 uuid（缺失时退回 email），与旧 cookie 账户的去重标识一致
         let stableOrgId = orgId.isEmpty ? email : orgId
 
-        // 迁移：addAccount 对已存在的 organizationId 会直接跳过，故先移除同标识的旧账户再添加
-        if !stableOrgId.isEmpty,
-           let existing = UserSettings.shared.accounts.first(where: { $0.organizationId == stableOrgId }) {
-            UserSettings.shared.removeAccount(existing)
-        }
-
         let account = Account(
             sessionKey: tokens.refreshToken,
             organizationId: stableOrgId,
@@ -224,12 +218,13 @@ final class ClaudeOAuthCoordinator: ObservableObject {
             alias: nil,
             provider: .claude
         )
-        UserSettings.shared.addAccount(account)
-        UserSettings.shared.switchToAccount(account)
+        // Signing in again with a known organization updates that account in place
+        let stored = UserSettings.shared.addAccount(account)
+        UserSettings.shared.switchToAccount(stored)
 
-        loginState = .success(accountName: account.displayName)
-        onAccountCreated?(account)
-        AppLog.event(.auth, "Claude OAuth sign-in succeeded; created account: \(account.displayName)")
+        loginState = .success(accountName: stored.displayName)
+        onAccountCreated?(stored)
+        AppLog.event(.auth, "Claude OAuth sign-in succeeded for account: \(stored.displayName)")
         finishCleanup()
     }
 
