@@ -7,6 +7,22 @@
     <description>UsageBar releases</description>
     <language>en</language>
     <item>
+      <title>Version 1.2.1</title>
+      <pubDate>Fri, 18 Dec 2026 03:32:52 GMT</pubDate>
+      <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.2.1</link>
+      <sparkle:version>1.2.1</sparkle:version>
+      <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[
+Claude's reset date shows up again.
+
+### Fixed
+
+- The Claude popover sometimes showed "Reset Date: Unknown" even though usage was being counted. The reset time now appears whatever format Anthropic sends it in.
+]]></description>
+      <enclosure url="https://github.com/paul-bokelman/UsageBar/releases/download/v1.2.1/UsageBar.dmg" type="application/octet-stream" sparkle:edSignature="75ubFCcUZKzoWZJTSwPn4d2kkpSfXSJpZ79IpruZYHZdR09U2++mGqt9cU4BtHXAQT6/xiDDDMssV5q/7CFyBA==" length="3095489"/>
+    </item>
+    <item>
       <title>Version 1.2.0</title>
       <pubDate>Tue, 15 Dec 2026 04:13:34 GMT</pubDate>
       <link>https://github.com/paul-bokelman/UsageBar/releases/tag/v1.2.0</link>
