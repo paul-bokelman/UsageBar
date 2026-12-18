@@ -259,6 +259,25 @@ final class UsageResponseTests: XCTestCase {
         XCTAssertEqual(interval, interval.rounded(), accuracy: 0.0001)
     }
 
+    func testResetTimeWithoutFractionalSecondsParses() throws {
+        // The API omits the fraction when a reset lands on a whole second;
+        // both the limit fields and the limits array must still parse it.
+        let json = """
+        {
+            "five_hour": { "utilization": 10, "resets_at": "2026-12-18T05:00:00Z" },
+            "seven_day": { "utilization": 33, "resets_at": "2026-12-20T17:00:00+00:00" },
+            "seven_day_oauth_apps": null,
+            "seven_day_opus": null,
+            "seven_day_sonnet": null
+        }
+        """
+        let usage = try decode(json).toUsageData()
+        let expected = ISO8601DateFormatter().date(from: "2026-12-20T17:00:00Z")
+        XCTAssertNotNil(usage.fiveHour?.resetsAt)
+        XCTAssertEqual(usage.sevenDay?.resetsAt, expected)
+        XCTAssertEqual(usage.sevenDay?.percentage, 33)
+    }
+
     // MARK: - Extra Usage is always nil from this transform
 
     func testToUsageDataLeavesExtraUsageNil() throws {

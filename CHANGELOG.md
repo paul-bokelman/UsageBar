@@ -6,6 +6,9 @@ All notable changes to UsageBar are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Claude reset times sent without fractional seconds (`2026-12-20T17:00:00+00:00`) parse again instead of showing as unknown. Both `UsageResponse` date paths share `parseResetDate`, which falls back to the plain internet date-time format.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

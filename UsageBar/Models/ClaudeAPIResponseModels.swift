@@ -205,11 +205,18 @@ nonisolated struct UsageResponse: Codable, Sendable {
 
     /// 解析 ISO 8601 重置时间字符串为 Date（四舍五入到秒）。
     /// 与 parseLimitData 内的时间解析逻辑保持一致，供 limits 数组条目复用。
+    /// Example: 05:59:59.645 → 06:00:00, 06:00:00.159 → 06:00:00.
+    /// The fraction is optional: the API omits it when the reset falls on a whole second
+    /// (`2026-12-20T17:00:00+00:00`), and requiring it made such resets show as unknown.
     private func parseResetDate(_ resetString: String?) -> Date? {
         guard let resetString = resetString else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let date = formatter.date(from: resetString) else { return nil }
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        guard let date = withFraction.date(from: resetString) ?? plain.date(from: resetString) else {
+            return nil
+        }
         let rounded = round(date.timeIntervalSinceReferenceDate)
         return Date(timeIntervalSinceReferenceDate: rounded)
     }
@@ -218,26 +225,7 @@ nonisolated struct UsageResponse: Codable, Sendable {
     /// - Parameter limit: LimitUsage 结构
     /// - Returns: 包含百分比和重置时间的元组
     private func parseLimitData(_ limit: LimitUsage) -> (percentage: Double, resetsAt: Date?) {
-        let resetsAt: Date?
-        if let resetString = limit.resets_at {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-            if let date = formatter.date(from: resetString) {
-                // 对时间进行四舍五入到最接近的秒
-                // 例如：05:59:59.645 → 06:00:00
-                //       06:00:00.159 → 06:00:00
-                let interval = date.timeIntervalSinceReferenceDate
-                let roundedInterval = round(interval)
-                resetsAt = Date(timeIntervalSinceReferenceDate: roundedInterval)
-            } else {
-                resetsAt = nil
-            }
-        } else {
-            resetsAt = nil
-        }
-
-        return (percentage: Double(limit.utilization), resetsAt: resetsAt)
+        (percentage: Double(limit.utilization), resetsAt: parseResetDate(limit.resets_at))
     }
 }
 
